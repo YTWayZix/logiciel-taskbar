@@ -211,6 +211,7 @@ fn icon_locations(target: &Target) -> Vec<(String, i32)> {
     match target {
         Target::Path { path } => path_icon_locations(path, &mut out),
         // Un site web prend l'icône du navigateur par défaut.
+        Target::Group { .. } => {}
         Target::Url { .. } => {
             if let Some(browser) = default_browser() {
                 out.push((browser, 0));

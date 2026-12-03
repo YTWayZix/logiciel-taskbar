@@ -5,7 +5,7 @@ import { api, errorText, isTauri } from "../lib/api";
 import { addApps, moveItem, newGroup, targetKey } from "../lib/group";
 import { applyAppearance } from "../lib/theme";
 import type { AppEntry, AppState, Group, ResolvedApp, Settings } from "../lib/types";
-import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog, UrlDialog } from "./dialogs";
+import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog, UrlDialog, GroupPickDialog } from "./dialogs";
 import { GroupEditor, type SaveState } from "./GroupEditor";
 import { Sidebar } from "./Sidebar";
 import "./manager.css";
@@ -24,6 +24,7 @@ export function Manager() {
 
   const [startOpen, setStartOpen] = useState(false);
   const [urlOpen, setUrlOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingApp, setEditingApp] = useState<AppEntry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -205,6 +206,12 @@ export function Manager() {
     if (resolved) addResolved([resolved]);
   };
 
+  const onAddGroup = async (groupId: string, name: string) => {
+    setSubOpen(false);
+    const resolved = await run(api.resolveTarget(name, { kind: "group", groupId }));
+    if (resolved) addResolved([resolved]);
+  };
+
   const onPickIcon = async () => {
     const [path] = (await run(api.pickFiles({ title: "Choisir l'icône du groupe", filters: ICON_FILTERS, multiple: false }))) ?? [];
     if (path) edit((g) => ({ ...g, icon: { kind: "custom", path } }));
@@ -282,6 +289,21 @@ export function Manager() {
     if (added > 0) toast("info", added === 1 ? "1 groupe importé." : `${added} groupes importés.`);
   };
 
+  const onImportForeign = async (folder: boolean) => {
+    const title = "Importer depuis Taskbar Groups ou AppGroup";
+    const path = folder
+      ? await run(api.pickFolder(title))
+      : ((await run(api.pickFiles({ title, filters: [{ name: "Taskbar Groups, AppGroup", extensions: ["xml", "json", "agz", "zip"] }], multiple: false }))) ?? [])[0];
+    if (!path) return;
+    await flush();
+    const before = state.groups.length;
+    const s = await run(api.importForeign(path));
+    if (!s) return;
+    report(s);
+    const added = s.groups.length - before;
+    if (added > 0) toast("info", added === 1 ? "1 groupe importé." : `${added} groupes importés.`);
+  };
+
   const existing = new Set(draft?.apps.map((a) => targetKey(a.target)) ?? []);
 
   return (
@@ -309,6 +331,7 @@ export function Manager() {
             onAddFiles={() => void onAddFiles()}
             onAddFolder={() => void onAddFolder()}
             onAddUrl={() => setUrlOpen(true)}
+            onAddGroup={() => setSubOpen(true)}
             onAddStart={() => setStartOpen(true)}
             onEditApp={setEditingApp}
             onPickIcon={() => void onPickIcon()}
@@ -333,6 +356,12 @@ export function Manager() {
           if (resolved) addResolved(resolved);
         }}
       />
+      <GroupPickDialog
+        open={subOpen}
+        groups={state.groups.filter((g) => g.id !== draft?.id).map((g) => ({ id: g.id, name: g.name, icon: state.groupIcons[g.id] }))}
+        onClose={() => setSubOpen(false)}
+        onPick={(id, name) => void onAddGroup(id, name)}
+      />
       <UrlDialog open={urlOpen} onClose={() => setUrlOpen(false)} onAdd={(url, name) => void onAddUrl(url, name)} />
       <AppDialog
         app={editingApp}
@@ -356,6 +385,7 @@ export function Manager() {
         onChange={(s) => void onSettings(s)}
         onExport={() => void onExport()}
         onImport={() => void onImport()}
+        onImportForeign={(folder) => void onImportForeign(folder)}
       />
       <ConfirmDialog
         open={confirmDelete}

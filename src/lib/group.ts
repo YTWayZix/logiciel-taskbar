@@ -16,6 +16,7 @@ export function newGroup(name = "Nouveau groupe"): Group {
     layout: "grid",
     sort: "manual",
     grayscale: false,
+    hotkey: "",
   };
 }
 
@@ -48,6 +49,8 @@ export function targetKey(t: Target): string {
       return `a:${t.appId.toLowerCase()}`;
     case "url":
       return `u:${t.url.toLowerCase().replace(/\/+$/, "")}`;
+    case "group":
+      return `g:${t.groupId}`;
   }
 }
 
@@ -59,6 +62,8 @@ export function targetLabel(t: Target): string {
       return `Application du menu Démarrer · ${t.appId}`;
     case "url":
       return t.url;
+    case "group":
+      return "Sous-groupe : un clic ouvre sa fenêtre";
   }
 }
 
@@ -161,4 +166,38 @@ export function popupSize(g: Pick<Group, "apps" | "columns" | "header" | "labels
   const w = POPUP.pad * 2 + cols * cellW + (cols - 1) * POPUP.gap;
   const h = POPUP.pad * 2 + rows * cellH + (rows - 1) * POPUP.gap + header;
   return { w: Math.max(w, header ? POPUP.minWWithHeader : 0), h };
+}
+
+export type KeyLike = {
+  code: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+};
+
+/**
+ * Touche pressée → raccourci au format de Tiroir (`Ctrl+Alt+1`), lu par le plugin de
+ * raccourcis globaux côté Rust. `null` tant que la combinaison n'est pas utilisable :
+ * modificateur seul, ou touche ordinaire sans Ctrl/Alt/Win (elle volerait la frappe
+ * partout ailleurs). Les touches F1 à F24 sont admises seules.
+ */
+export function hotkeyFromEvent(e: KeyLike): string | null {
+  const { code } = e;
+  let key: string | null = null;
+  if (/^Key[A-Z]$/.test(code)) key = code.slice(3);
+  else if (/^Digit[0-9]$/.test(code)) key = code.slice(5);
+  else if (/^Numpad[0-9]$/.test(code)) key = code;
+  else if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) key = code;
+  else if (["Space", "Home", "End", "PageUp", "PageDown", "Insert"].includes(code)) key = code;
+  if (!key) return null;
+  const strong = e.ctrlKey || e.altKey || e.metaKey;
+  if (!strong && !/^F\d+$/.test(key)) return null;
+  const parts: string[] = [];
+  if (e.ctrlKey) parts.push("Ctrl");
+  if (e.altKey) parts.push("Alt");
+  if (e.shiftKey) parts.push("Shift");
+  if (e.metaKey) parts.push("Win");
+  parts.push(key);
+  return parts.join("+");
 }

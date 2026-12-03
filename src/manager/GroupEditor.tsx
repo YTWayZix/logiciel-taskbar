@@ -1,10 +1,10 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AppWindow, Copy, Folder, FolderOpen, Globe, LayoutGrid, Pin, Play, Refresh, ShieldCheck, Terminal, Trash, Close } from "../components/icons";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AppWindow, Copy, Folder, FolderOpen, Globe, SubGroup, LayoutGrid, Pin, Play, Refresh, ShieldCheck, Terminal, Trash, Close } from "../components/icons";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppIcon, Segmented, Toggle } from "../components/ui";
-import { moveItem, popupSize } from "../lib/group";
+import { hotkeyFromEvent, moveItem, popupSize } from "../lib/group";
 import { MAX_COLUMNS, MIN_COLUMNS, type AppEntry, type Group, type GroupIcon, type HeaderPosition, type Layout, type SortOrder } from "../lib/types";
 import { PopupView } from "../popup/PopupView";
 
@@ -28,6 +28,7 @@ export function GroupEditor({
   onAddFiles,
   onAddFolder,
   onAddUrl,
+  onAddGroup,
   onAddStart,
   onEditApp,
   onPickIcon,
@@ -46,6 +47,7 @@ export function GroupEditor({
   onAddFiles: () => void;
   onAddFolder: () => void;
   onAddUrl: () => void;
+  onAddGroup: () => void;
   onAddStart: () => void;
   onEditApp: (app: AppEntry) => void;
   onPickIcon: () => void;
@@ -130,6 +132,9 @@ export function GroupEditor({
             </button>
             <button type="button" className="btn btn-icon" onClick={onAddUrl} title="Ajouter un site web" aria-label="Ajouter un site web">
               <Globe />
+            </button>
+            <button type="button" className="btn btn-icon" onClick={onAddGroup} title="Ajouter un sous-groupe" aria-label="Ajouter un sous-groupe">
+              <SubGroup />
             </button>
             <button type="button" className="btn" onClick={onAddStart}>
               <AppWindow /> Menu Démarrer…
@@ -268,9 +273,59 @@ export function GroupEditor({
                 checked={group.grayscale}
                 onChange={(grayscale) => onChange((g) => ({ ...g, grayscale }))}
               />
+              <HotkeyField value={group.hotkey} onChange={(hotkey) => onChange((g) => ({ ...g, hotkey }))} />
             </div>
           </section>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Saisie d'un raccourci : on presse la combinaison, elle s'écrit. Retour arrière, Suppr ou
+ * Échap l'effacent. Tant que la combinaison est incomplète (modificateur seul), le champ
+ * montre ce qui est tenu, sans rien enregistrer.
+ */
+function HotkeyField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [held, setHeld] = useState("");
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Tab") return;
+    e.preventDefault();
+    if (!e.ctrlKey && !e.altKey && !e.metaKey && ["Backspace", "Delete", "Escape"].includes(e.key)) {
+      setHeld("");
+      onChange("");
+      return;
+    }
+    const hotkey = hotkeyFromEvent(e);
+    if (hotkey) {
+      setHeld("");
+      onChange(hotkey);
+    } else {
+      setHeld([e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Win"].filter(Boolean).join("+"));
+    }
+  };
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor="hotkey">
+        Raccourci clavier
+      </label>
+      <div className="input-row">
+        <input
+          id="hotkey"
+          className="input hotkey-input"
+          readOnly
+          value={held ? `${held}+…` : value}
+          placeholder="Cliquez, puis pressez par ex. Ctrl+Alt+1"
+          onKeyDown={onKeyDown}
+          onKeyUp={() => setHeld("")}
+          onBlur={() => setHeld("")}
+        />
+        {value && (
+          <button type="button" className="btn btn-icon" title="Retirer le raccourci" aria-label="Retirer le raccourci" onClick={() => onChange("")}>
+            <Close />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -118,7 +118,13 @@ export function mockApi(): Api {
     },
     resolvePaths: (paths) =>
       delay(paths.map((p) => resolve(p.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, ""), { kind: "path", path: p }))),
-    resolveTarget: (name, target) => delay(resolve(name ?? (target.kind === "url" ? new URL(target.url).hostname : "App"), target)),
+    resolveTarget: (name, target) =>
+      delay(
+        resolve(
+          name ?? (target.kind === "url" ? new URL(target.url).hostname : target.kind === "group" ? (groups.find((g) => g.id === target.groupId)?.name ?? "Groupe") : "App"),
+          target,
+        ),
+      ),
     pickFolder: async () => "C:\\Users\\vous\\Documents",
     resolveStartApps: (apps) => delay(apps.map((a) => resolve(a.name, { kind: "appsFolder", appId: a.appId }))),
     listStartApps: () => new Promise((r) => setTimeout(() => r(START_APPS), 400)),
@@ -129,6 +135,7 @@ export function mockApi(): Api {
     },
     exportGroups: async (_path, ids) => (ids ?? groups).length,
     importGroups: async () => delay(state("Import indisponible en démo.")),
+    importForeign: async () => delay(state("Import indisponible en démo.")),
     getAutostart: async () => autostart,
     setAutostart: async (enabled) => (autostart = enabled),
     popupGroup: async () => new URLSearchParams(location.search).get("group") ?? groups[0]?.id ?? null,

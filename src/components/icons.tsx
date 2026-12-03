@@ -13,6 +13,7 @@ export {
   Edit20Regular as Pencil,
   ErrorCircle20Regular as CircleAlert,
   Folder20Regular as Folder,
+  FolderArrowRight20Regular as SubGroup,
   FolderOpen20Regular as FolderOpen,
   Globe20Regular as Globe,
   Grid20Regular as LayoutGrid,

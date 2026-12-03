@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Pencil, Play, Search } from "../components/icons";
+import { Pencil, Play, Search, SubGroup } from "../components/icons";
 import { AppIcon } from "../components/ui";
 import { displayOrder, filterApps, gridMove } from "../lib/group";
 import type { Group } from "../lib/types";
@@ -146,7 +146,10 @@ export function PopupView({
               onClick={() => onLaunch?.(a.id)}
               tabIndex={tab}
             >
-              <AppIcon name={a.name} src={icons[a.id]} size={iconSize} />
+              <span className="popup-icon">
+                <AppIcon name={a.name} src={icons[a.id]} size={iconSize} />
+                {a.target.kind === "group" && <SubGroup className="popup-sub-badge" aria-label="Sous-groupe" />}
+              </span>
               {(group.labels || list) && <span className="popup-label">{a.name}</span>}
             </button>
           ))}

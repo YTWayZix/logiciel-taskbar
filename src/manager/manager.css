@@ -502,6 +502,16 @@
   font-size: 13px;
   font-weight: 600;
 }
+.settings-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.settings-hint code {
+  font-family: inherit;
+  color: var(--text);
+}
 .about {
   font-size: 12px;
   color: var(--text-3);

@@ -9,7 +9,8 @@ export type SortOrder = "manual" | "usage";
 export type Target =
   | { kind: "path"; path: string }
   | { kind: "appsFolder"; appId: string }
-  | { kind: "url"; url: string };
+  | { kind: "url"; url: string }
+  | { kind: "group"; groupId: string };
 
 export type GroupIcon =
   | { kind: "grid" }
@@ -39,6 +40,8 @@ export interface Group {
   layout: Layout;
   sort: SortOrder;
   grayscale: boolean;
+  /** Raccourci global qui ouvre la popup (« Ctrl+Alt+1 »), vide si aucun. */
+  hotkey: string;
 }
 
 export interface Settings {

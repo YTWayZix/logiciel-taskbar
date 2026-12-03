@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addApps, gridMove, initial, moveItem, newGroup, popupSize, targetKey } from "./group";
-import { displayOrder, filterApps, normalizeUrl } from "./group";
+import { displayOrder, filterApps, hotkeyFromEvent, normalizeUrl } from "./group";
 import type { AppEntry } from "./types";
 
 const entry = (path: string): AppEntry => ({
@@ -93,5 +93,29 @@ describe("nouveautés du lot 1", () => {
     expect(filterApps(apps, "co").map((a) => a.name)).toEqual(["Code", "Visual Studio Code", "Discord"]);
     expect(filterApps(apps, "zz")).toEqual([]);
     expect(filterApps(apps, " ")).toHaveLength(4);
+  });
+});
+
+describe("hotkeyFromEvent", () => {
+  const ev = (code: string, mods: Partial<Record<"ctrlKey" | "altKey" | "shiftKey" | "metaKey", boolean>> = {}) => ({
+    code,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+    metaKey: false,
+    ...mods,
+  });
+  it("écrit les modificateurs dans un ordre fixe", () => {
+    expect(hotkeyFromEvent(ev("Digit1", { altKey: true, ctrlKey: true }))).toBe("Ctrl+Alt+1");
+    expect(hotkeyFromEvent(ev("KeyK", { metaKey: true, shiftKey: true }))).toBe("Shift+Win+K");
+  });
+  it("refuse une touche ordinaire sans Ctrl, Alt ni Win", () => {
+    expect(hotkeyFromEvent(ev("KeyA"))).toBeNull();
+    expect(hotkeyFromEvent(ev("KeyA", { shiftKey: true }))).toBeNull();
+    expect(hotkeyFromEvent(ev("F9"))).toBe("F9");
+  });
+  it("ignore les modificateurs seuls et les touches inconnues", () => {
+    expect(hotkeyFromEvent(ev("ControlLeft", { ctrlKey: true }))).toBeNull();
+    expect(hotkeyFromEvent(ev("Semicolon", { ctrlKey: true }))).toBeNull();
   });
 });

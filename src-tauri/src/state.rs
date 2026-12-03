@@ -121,7 +121,7 @@ impl AppState {
         let mut group_icons = HashMap::new();
         for g in &s.groups {
             for a in &g.apps {
-                if let Some(url) = data_url(&self.paths.app_icon(&a.id)) {
+                if let Some(url) = data_url(&self.entry_icon(a)) {
                     icons.insert(a.id.clone(), url);
                 }
             }
@@ -153,7 +153,7 @@ impl AppState {
             launches: 0,
         };
         self.cache_icon(&entry);
-        let icon = data_url(&self.paths.app_icon(&entry.id));
+        let icon = data_url(&self.entry_icon(&entry));
         ResolvedApp { entry, icon }
     }
 
@@ -162,6 +162,10 @@ impl AppState {
     /// tentative part dans `tiroir.log` (sans lui, impossible de savoir pourquoi une icône
     /// manque chez un utilisateur).
     pub fn cache_icon(&self, entry: &AppEntry) -> bool {
+        // Un sous-groupe affiche l'icône composée de ce groupe, toujours à jour.
+        if matches!(entry.target, Target::Group { .. }) {
+            return self.entry_icon(entry).exists();
+        }
         let path = self.paths.app_icon(&entry.id);
         if path.exists() {
             return true;
@@ -175,6 +179,14 @@ impl AppState {
                 self.log(&format!("{} : {e}", entry.name));
                 false
             }
+        }
+    }
+
+    /// Fichier de l'icône d'une entrée : cache propre, ou icône du groupe pour un sous-groupe.
+    pub fn entry_icon(&self, entry: &AppEntry) -> PathBuf {
+        match &entry.target {
+            Target::Group { group_id } => self.paths.group_png(group_id),
+            _ => self.paths.app_icon(&entry.id),
         }
     }
 
@@ -308,7 +320,7 @@ impl AppState {
             group
                 .apps
                 .iter()
-                .filter_map(|a| grid_icon::load(&self.paths.app_icon(&a.id)).ok())
+                .filter_map(|a| grid_icon::load(&self.entry_icon(a)).ok())
                 .take(limit)
                 .collect()
         };

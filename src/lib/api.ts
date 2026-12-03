@@ -22,6 +22,7 @@ export interface Api {
   pinGroup(groupId: string): Promise<string>;
   exportGroups(path: string, ids?: string[]): Promise<number>;
   importGroups(path: string): Promise<AppState>;
+  importForeign(path: string): Promise<AppState>;
   getAutostart(): Promise<boolean>;
   setAutostart(enabled: boolean): Promise<boolean>;
   popupGroup(): Promise<string | null>;
@@ -67,6 +68,7 @@ function tauriApi(): Api {
     pinGroup: (groupId) => call("pin_group", { groupId }),
     exportGroups: (path, ids) => call("export_groups", { path, ids: ids ?? null }),
     importGroups: (path) => call("import_groups", { path }),
+    importForeign: (path) => call("import_foreign", { path }),
     getAutostart: () => call("get_autostart"),
     setAutostart: (enabled) => call("set_autostart", { enabled }),
     popupGroup: () => call("popup_group"),

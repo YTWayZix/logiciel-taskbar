@@ -433,3 +433,7 @@ dialog.dialog[open] {
   flex: 1;
   min-width: 0;
 }
+.hotkey-input {
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}

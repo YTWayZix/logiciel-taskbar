@@ -203,6 +203,47 @@ export function AppDialog({
   );
 }
 
+// ---------- Sous-groupe ----------
+export function GroupPickDialog({
+  open,
+  groups,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  groups: { id: string; name: string; icon?: string }[];
+  onClose: () => void;
+  onPick: (id: string, name: string) => void;
+}) {
+  return (
+    <Dialog open={open} onClose={onClose} width={420} labelledBy="sub-title">
+      <div className="dialog-body">
+        <h2 className="dialog-title" id="sub-title">
+          Ajouter un sous-groupe
+        </h2>
+        <p className="muted">Dans la fenêtre du groupe, un clic sur le sous-groupe ouvre sa propre fenêtre.</p>
+        {groups.length === 0 ? (
+          <p className="muted">Créez d'abord un autre groupe.</p>
+        ) : (
+          <div className="start-list">
+            {groups.map((g) => (
+              <button key={g.id} type="button" className="start-item" onClick={() => onPick(g.id, g.name)}>
+                <AppIcon name={g.name} src={g.icon} size={24} />
+                <span className="start-item-name">{g.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="dialog-footer">
+        <button type="button" className="btn" onClick={onClose}>
+          Annuler
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 // ---------- Site web ----------
 export function UrlDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (url: string, name: string) => void }) {
   const [url, setUrl] = useState("");
@@ -271,6 +312,7 @@ export function SettingsDialog({
   onChange,
   onExport,
   onImport,
+  onImportForeign,
 }: {
   open: boolean;
   settings: Settings;
@@ -279,6 +321,7 @@ export function SettingsDialog({
   onChange: (s: Settings) => void;
   onExport: () => void;
   onImport: () => void;
+  onImportForeign: (folder: boolean) => void;
 }) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -324,6 +367,19 @@ export function SettingsDialog({
           </button>
           <button type="button" className="btn" onClick={onImport}>
             <Download /> Importer
+          </button>
+        </div>
+        <h3 className="settings-section-title">Venir d'un autre outil</h3>
+        <p className="settings-hint">
+          Taskbar Groups : le dossier <code>config</code>, ou un <code>ObjectData.xml</code>.
+          AppGroup : <code>appgroups.json</code> ou une sauvegarde <code>.agz</code>.
+        </p>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button type="button" className="btn" onClick={() => onImportForeign(false)}>
+            <Download /> Fichier…
+          </button>
+          <button type="button" className="btn" onClick={() => onImportForeign(true)}>
+            <FolderOpen /> Dossier…
           </button>
         </div>
         <p className="about">

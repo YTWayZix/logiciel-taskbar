@@ -2,7 +2,9 @@
 
 pub mod cli;
 mod commands;
+mod foreign;
 pub mod grid_icon;
+mod hotkeys;
 pub mod layout;
 pub mod model;
 pub mod platform;
@@ -78,6 +80,11 @@ pub fn run() {
             Some(vec!["--tray"]),
         ))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::on_shortcut)
+                .build(),
+        )
         .setup(|app| {
             let data = app.path().app_local_data_dir()?;
             let exe = std::env::current_exe()?;
@@ -116,6 +123,9 @@ pub fn run() {
 
             // Créée d'avance : la première ouverture depuis la barre des tâches est instantanée.
             popup::create(app.handle())?;
+            if let Some(w) = hotkeys::register_all(app.handle()) {
+                app.state::<AppState>().log(&w);
+            }
             handle_launch(app.handle(), cli::parse(std::env::args()));
             Ok(())
         })
@@ -146,6 +156,7 @@ pub fn run() {
             commands::pin_group,
             commands::export_groups,
             commands::import_groups,
+            commands::import_foreign,
             commands::get_autostart,
             commands::set_autostart,
             commands::popup_group,

@@ -87,6 +87,9 @@ pub struct Group {
     /// Icône de la barre des tâches en niveaux de gris.
     #[serde(default)]
     pub grayscale: bool,
+    /// Raccourci clavier global (`Ctrl+Alt+1`), vide si aucun.
+    #[serde(default)]
+    pub hotkey: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -169,6 +172,8 @@ pub enum Target {
     AppsFolder { app_id: String },
     /// Un site web, ouvert dans le navigateur par défaut.
     Url { url: String },
+    /// Un autre groupe (sous-groupe) : un clic ouvre sa popup à la place.
+    Group { group_id: String },
 }
 
 impl Target {
@@ -178,6 +183,7 @@ impl Target {
             Target::Path { path } => path.clone(),
             Target::AppsFolder { app_id } => format!("shell:AppsFolder\\{app_id}"),
             Target::Url { url } => url.clone(),
+            Target::Group { group_id } => format!("tiroir:{group_id}"),
         }
     }
 }
@@ -195,6 +201,7 @@ impl Group {
             layout: Layout::Grid,
             sort: SortOrder::Manual,
             grayscale: false,
+            hotkey: String::new(),
         }
     }
 
@@ -216,6 +223,7 @@ impl Group {
         }
         self.name = name.chars().take(MAX_NAME_LEN).collect();
         self.columns = self.columns.clamp(MIN_COLUMNS, MAX_COLUMNS);
+        self.hotkey = self.hotkey.trim().to_string();
         for app in &mut self.apps {
             app.name = app.name.trim().chars().take(MAX_NAME_LEN).collect();
             if app.name.is_empty() {
@@ -249,6 +257,21 @@ impl Group {
 impl Store {
     pub fn group(&self, id: &str) -> Option<&Group> {
         self.groups.iter().find(|g| g.id == id)
+    }
+
+    /// Retire de tous les groupes les entrées qui pointent vers le groupe `id` (supprimé).
+    /// Rend les groupes modifiés, pour réécrire leur icône.
+    pub fn drop_subgroup_refs(&mut self, id: &str) -> Vec<Group> {
+        let mut changed = Vec::new();
+        for g in &mut self.groups {
+            let before = g.apps.len();
+            g.apps
+                .retain(|a| !matches!(&a.target, Target::Group { group_id } if group_id == id));
+            if g.apps.len() != before {
+                changed.push(g.clone());
+            }
+        }
+        changed
     }
 
     /// Remplace le groupe de même id, ou l'ajoute en fin de liste.
@@ -293,6 +316,7 @@ pub fn fallback_name(target: &Target) -> String {
                 stem.to_string()
             }
         }
+        Target::Group { .. } => "Groupe".into(),
         Target::Url { url } => {
             // « https://www.example.com/x » → « example.com »
             let host = url
@@ -421,6 +445,24 @@ mod tests {
             (old.layout, old.sort, old.grayscale),
             (Layout::Grid, SortOrder::Manual, false)
         );
+    }
+
+    #[test]
+    fn deleting_a_group_drops_its_subgroup_entries() {
+        let mut s = Store::default();
+        let child = Group::new("enfant");
+        let mut parent = Group::new("parent");
+        parent.apps.push(app("a.exe"));
+        let mut sub = app("x");
+        sub.target = Target::Group {
+            group_id: child.id.clone(),
+        };
+        parent.apps.push(sub);
+        s.groups = vec![parent.clone(), child.clone()];
+        let changed = s.drop_subgroup_refs(&child.id);
+        assert_eq!(changed.len(), 1);
+        assert_eq!(s.group(&parent.id).unwrap().apps.len(), 1);
+        assert!(s.drop_subgroup_refs("rien").is_empty());
     }
 
     #[test]

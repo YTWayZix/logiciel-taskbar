@@ -12,19 +12,23 @@ Une application CenterCloud. Concept inspiré d'[AppGroup](https://github.com/ia
 ## Ce que fait Tiroir
 - Groupes : créer, renommer, dupliquer, supprimer, réordonner.
 - Contenu d'un groupe : `.exe`, raccourcis `.lnk`, liens `.url` (Steam…), documents,
-  dossiers, sites web, et toutes les applications du menu Démarrer, UWP comprises. Ajout
-  par boîte de dialogue, par liste du menu Démarrer ou en glissant des fichiers.
+  dossiers, sites web, d'autres groupes (sous-groupes), et toutes les applications du menu
+  Démarrer, UWP comprises. Ajout par boîte de dialogue, par liste du menu Démarrer ou en
+  glissant des fichiers.
 - Par application : nom affiché, arguments, dossier de travail, exécution en administrateur.
 - Popup : grille (1 à 8 colonnes) ou liste, titre en haut, en bas ou masqué, ordre manuel
   ou « les plus utilisées », thème clair/sombre comme Windows, couleur d'accent, Mica
   (Windows 11) ou acrylique (Windows 10).
 - Clavier dans la popup : `1` à `9` lancent la n-ième app, `Ctrl+Entrée` lance tout, taper
   des lettres filtre la liste, flèches + `Entrée`, `Échap` vide la recherche puis ferme.
+- Raccourci clavier global par groupe (ex. `Ctrl+Alt+1`) : ouvre la popup de n'importe où.
 - Clic droit sur le bouton épinglé : « Tout lancer », « Modifier le groupe ».
 - Icône du groupe : grille des quatre premières applications, icône de la première, ou une
   image au choix ; en couleur ou en noir et blanc. Icônes des apps extraites par plusieurs
   méthodes ; les échecs sont notés dans `tiroir.log`, le bouton ⟳ les réessaie.
 - « Tout lancer », zone de notification, démarrage avec Windows, export / import en JSON.
+- Import depuis Taskbar Groups (dossier `config` ou `ObjectData.xml`) et AppGroup
+  (`appgroups.json` ou sauvegarde `.agz`), dans Réglages.
 
 ## Installer
 Télécharger depuis l'onglet **Actions** (artefact `tiroir-windows`) ou **Releases** :
