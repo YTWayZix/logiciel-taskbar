@@ -563,6 +563,7 @@ pub fn start_apps() -> Result<Vec<StartApp>, String> {
             script,
         ])
         .creation_flags(CREATE_NO_WINDOW)
+        .env_remove("PSModulePath")
         .output()
         .map_err(|e| format!("Liste des applications indisponible : {e}"))?;
     if !out.status.success() {
@@ -593,7 +594,11 @@ fn powershell(script: &str, env: &[(&str, &str)], what: &str) -> Result<String, 
         "-Command",
         &full,
     ])
-    .creation_flags(CREATE_NO_WINDOW);
+    .creation_flags(CREATE_NO_WINDOW)
+    // Lancé depuis PowerShell 7, on hériterait de son PSModulePath : Windows PowerShell
+    // 5.1 ne trouverait plus ses propres modules (Get-FileHash, Invoke-WebRequest).
+    // Sans la variable, il reconstruit la sienne.
+    .env_remove("PSModulePath");
     for (k, v) in env {
         cmd.env(k, v);
     }
