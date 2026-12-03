@@ -1,6 +1,6 @@
 [package]
 name = "tiroir"
-version = "0.3.0"
+version = "0.4.0"
 description = "Groupes d'applications pour la barre des tâches Windows"
 authors = ["CenterCloud"]
 edition = "2024"
