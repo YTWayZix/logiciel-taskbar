@@ -17,5 +17,11 @@ const edit = (file, from, to) => {
 };
 
 edit("package.json", /("version":\s*")[^"]+(")/, `$1${version}$2`);
+// package-lock.json : la version apparaît deux fois (racine et paquet "").
+const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+lock.version = version;
+lock.packages[""].version = version;
+writeFileSync("package-lock.json", JSON.stringify(lock, null, 2) + "\n");
+console.log(`package-lock.json → ${version}`);
 edit("src-tauri/tauri.conf.json", /("version":\s*")[^"]+(")/, `$1${version}$2`);
 edit("src-tauri/Cargo.toml", /^(version\s*=\s*")[^"]+(")/m, `$1${version}$2`);
