@@ -1,7 +1,7 @@
 // Accès au cœur Rust. Hors de Tauri (navigateur, tests), bascule sur un bouchon en mémoire :
 // l'interface se développe et se vérifie sans Windows.
 
-import type { AppState, Group, ResolvedApp, Settings, StartApp, Target } from "./types";
+import type { AppState, Group, ResolvedApp, Settings, StartApp, Target, UpdateInfo } from "./types";
 import { mockApi } from "./mock";
 
 export interface Api {
@@ -23,6 +23,8 @@ export interface Api {
   exportGroups(path: string, ids?: string[]): Promise<number>;
   importGroups(path: string): Promise<AppState>;
   importForeign(path: string): Promise<AppState>;
+  checkUpdate(): Promise<UpdateInfo | null>;
+  installUpdate(): Promise<void>;
   getAutostart(): Promise<boolean>;
   setAutostart(enabled: boolean): Promise<boolean>;
   popupGroup(): Promise<string | null>;
@@ -69,6 +71,8 @@ function tauriApi(): Api {
     exportGroups: (path, ids) => call("export_groups", { path, ids: ids ?? null }),
     importGroups: (path) => call("import_groups", { path }),
     importForeign: (path) => call("import_foreign", { path }),
+    checkUpdate: () => call("check_update"),
+    installUpdate: () => call("install_update"),
     getAutostart: () => call("get_autostart"),
     setAutostart: (enabled) => call("set_autostart", { enabled }),
     popupGroup: () => call("popup_group"),

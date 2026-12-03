@@ -3,6 +3,7 @@
 
 export type Theme = "system" | "light" | "dark";
 export type HeaderPosition = "top" | "bottom" | "hidden";
+export type Arrange = "off" | "columns" | "grid";
 export type Layout = "grid" | "list";
 export type SortOrder = "manual" | "usage";
 
@@ -42,11 +43,14 @@ export interface Group {
   grayscale: boolean;
   /** Raccourci global qui ouvre la popup (« Ctrl+Alt+1 »), vide si aucun. */
   hotkey: string;
+  /** Après « Tout lancer », disposition des fenêtres apparues (mode session). */
+  arrange: Arrange;
 }
 
 export interface Settings {
   theme: Theme;
   closeAfterLaunch: boolean;
+  checkUpdates: boolean;
 }
 
 export interface AppState {
@@ -59,6 +63,8 @@ export interface AppState {
   accent: string | null;
   windows: boolean;
   vibrancy: boolean;
+  /** Version de Tiroir qui tourne. */
+  version: string;
   warning: string | null;
 }
 
@@ -74,3 +80,13 @@ export interface ResolvedApp {
 
 export const MIN_COLUMNS = 1;
 export const MAX_COLUMNS = 8;
+
+export interface UpdateInfo {
+  version: string;
+  notes: string;
+  page: string;
+  setupUrl: string | null;
+  sumsUrl: string | null;
+  /** Version installée : l'installateur peut être lancé. Portable : on ouvre la page. */
+  canInstall: boolean;
+}

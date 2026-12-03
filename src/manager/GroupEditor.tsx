@@ -5,7 +5,7 @@ import { AppWindow, Copy, Folder, FolderOpen, Globe, SubGroup, LayoutGrid, Pin, 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppIcon, Segmented, Toggle } from "../components/ui";
 import { hotkeyFromEvent, moveItem, popupSize } from "../lib/group";
-import { MAX_COLUMNS, MIN_COLUMNS, type AppEntry, type Group, type GroupIcon, type HeaderPosition, type Layout, type SortOrder } from "../lib/types";
+import { MAX_COLUMNS, MIN_COLUMNS, type AppEntry, type Group, type GroupIcon, type Arrange, type HeaderPosition, type Layout, type SortOrder } from "../lib/types";
 import { PopupView } from "../popup/PopupView";
 
 export type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
@@ -274,6 +274,19 @@ export function GroupEditor({
                 onChange={(grayscale) => onChange((g) => ({ ...g, grayscale }))}
               />
               <HotkeyField value={group.hotkey} onChange={(hotkey) => onChange((g) => ({ ...g, hotkey }))} />
+              <div className="settings-row">
+                <span className="settings-row-head">Après « Tout lancer », disposer les fenêtres</span>
+                <Segmented<Arrange>
+                  label="Disposition des fenêtres après « Tout lancer »"
+                  value={group.arrange}
+                  onChange={(arrange) => onChange((g) => ({ ...g, arrange }))}
+                  options={[
+                    { value: "off", label: "Rien" },
+                    { value: "columns", label: "Côte à côte" },
+                    { value: "grid", label: "En grille" },
+                  ]}
+                />
+              </div>
             </div>
           </section>
         </div>

@@ -17,6 +17,7 @@ export function newGroup(name = "Nouveau groupe"): Group {
     sort: "manual",
     grayscale: false,
     hotkey: "",
+    arrange: "off",
   };
 }
 

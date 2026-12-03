@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
-use crate::model::{Group, Settings, Target};
+use crate::model::{Arrange, Group, Settings, Target};
 use crate::platform::{self, StartApp};
 use crate::state::{AppState, ResolvedApp, StateDto};
 use crate::{popup, store};
@@ -248,6 +248,7 @@ pub fn launch_group(state: &AppState, group_id: &str) -> Res<()> {
     let group = s.group(group_id).ok_or("Ce groupe n'existe plus.")?;
     let mut launched = Vec::new();
     let mut errors = Vec::new();
+    let before = (group.arrange != Arrange::Off).then(crate::session::snapshot);
     // Les sous-groupes ne sont pas lancés : « tout lancer » ne doit pas ouvrir de popup
     // ni boucler entre deux groupes qui se contiennent.
     for a in group
@@ -261,6 +262,9 @@ pub fn launch_group(state: &AppState, group_id: &str) -> Res<()> {
         }
     }
     state.count_launch(group_id, &launched);
+    if let Some(before) = before {
+        crate::session::arrange_later(before, launched.len(), group.arrange, state.log_path());
+    }
     if errors.is_empty() {
         Ok(())
     } else {
@@ -362,6 +366,29 @@ pub async fn import_foreign(app: AppHandle, path: String) -> Res<StateDto> {
     })
     .await?;
     Ok(with_hotkeys(&handle, dto))
+}
+
+/// Nouvelle version publiée, ou `None` si Tiroir est à jour.
+#[tauri::command]
+pub async fn check_update() -> Res<Option<crate::update::UpdateInfo>> {
+    tauri::async_runtime::spawn_blocking(crate::update::check)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Installe la nouvelle version (puis quitte), ou ouvre sa page pour la version portable.
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Res<()> {
+    let launched = tauri::async_runtime::spawn_blocking(|| {
+        let info = crate::update::check()?.ok_or("Tiroir est déjà à jour.")?;
+        crate::update::install(&info)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    if launched {
+        app.exit(0);
+    }
+    Ok(())
 }
 
 #[tauri::command]

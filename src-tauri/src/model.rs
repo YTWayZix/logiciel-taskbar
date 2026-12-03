@@ -41,6 +41,9 @@ pub struct Settings {
     pub theme: Theme,
     #[serde(default = "yes")]
     pub close_after_launch: bool,
+    /// Cherche une nouvelle version à l'ouverture de la fenêtre de gestion.
+    #[serde(default = "yes")]
+    pub check_updates: bool,
 }
 
 fn yes() -> bool {
@@ -52,6 +55,7 @@ impl Default for Settings {
         Self {
             theme: Theme::System,
             close_after_launch: true,
+            check_updates: true,
         }
     }
 }
@@ -90,6 +94,21 @@ pub struct Group {
     /// Raccourci clavier global (`Ctrl+Alt+1`), vide si aucun.
     #[serde(default)]
     pub hotkey: String,
+    /// « Tout lancer » dispose ensuite les fenêtres apparues (mode session).
+    #[serde(default)]
+    pub arrange: Arrange,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Arrange {
+    /// Les fenêtres s'ouvrent où elles veulent.
+    #[default]
+    Off,
+    /// Colonnes de même largeur, toute la hauteur de l'écran.
+    Columns,
+    /// Grille la plus carrée possible.
+    Grid,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -202,6 +221,7 @@ impl Group {
             sort: SortOrder::Manual,
             grayscale: false,
             hotkey: String::new(),
+            arrange: Arrange::Off,
         }
     }
 

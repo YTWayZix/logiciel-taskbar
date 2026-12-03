@@ -29,6 +29,11 @@ Une application CenterCloud. Concept inspiré d'[AppGroup](https://github.com/ia
 - « Tout lancer », zone de notification, démarrage avec Windows, export / import en JSON.
 - Import depuis Taskbar Groups (dossier `config` ou `ObjectData.xml`) et AppGroup
   (`appgroups.json` ou sauvegarde `.agz`), dans Réglages.
+- Mode session : « Tout lancer » peut ensuite disposer les fenêtres côte à côte ou en
+  grille sur l'écran du pointeur.
+- Mises à jour : Tiroir signale une nouvelle version publiée ; « Installer » télécharge
+  l'installateur, vérifie son empreinte SHA-256 et le lance. La version portable ouvre la
+  page de téléchargement.
 
 ## Installer
 Télécharger depuis l'onglet **Actions** (artefact `tiroir-windows`) ou **Releases** :
@@ -66,6 +71,13 @@ couche système (`src-tauri/src/platform/windows.rs`) est remplacée par des bou
 La CI GitHub (`windows-latest`) joue les tests Windows réels puis produit l'installateur.
 
 Architecture et décisions : [`docs/specs/2026-12-03-tiroir-design.md`](docs/specs/2026-12-03-tiroir-design.md).
+
+## Publier une mise à jour
+1. `npm run set-version -- 0.2.0` (change la version dans les trois fichiers) ;
+2. commit, puis `git tag v0.2.0` et `git push origin v0.2.0` ;
+3. la CI crée un **brouillon** de version avec l'installateur et `SHA256SUMS.txt` ;
+4. relire le brouillon sur GitHub, écrire les nouveautés, **publier** : c'est à ce moment
+   que les Tiroir installés la proposent.
 
 ## Où sont les données
 `%LOCALAPPDATA%\pro.centercloud.tiroir\` : `groups.json`, cache d'icônes, icônes des

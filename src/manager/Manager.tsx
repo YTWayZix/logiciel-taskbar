@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../components/ui";
 import { Logo } from "../components/Logo";
+import { Close, Refresh } from "../components/icons";
 import { api, errorText, isTauri } from "../lib/api";
 import { addApps, moveItem, newGroup, targetKey } from "../lib/group";
 import { applyAppearance } from "../lib/theme";
-import type { AppEntry, AppState, Group, ResolvedApp, Settings } from "../lib/types";
+import type { AppEntry, AppState, Group, ResolvedApp, Settings, UpdateInfo } from "../lib/types";
 import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog, UrlDialog, GroupPickDialog } from "./dialogs";
 import { GroupEditor, type SaveState } from "./GroupEditor";
 import { Sidebar } from "./Sidebar";
@@ -29,6 +30,8 @@ export function Manager() {
   const [editingApp, setEditingApp] = useState<AppEntry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pin, setPin] = useState<{ name: string; path: string } | null>(null);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [installing, setInstalling] = useState(false);
 
   // Enregistrement automatique : chaque modification incrémente `version` ; une réponse
   // n'efface l'état « modifié » que si rien n'a bougé pendant l'aller-retour.
@@ -50,6 +53,8 @@ export function Manager() {
     api.getState().then((s) => {
       report(s);
       setDraft(s.groups[0] ? structuredClone(s.groups[0]) : null);
+      // Vérification discrète : sans réseau, on n'ennuie personne avec une erreur.
+      if (s.settings.checkUpdates) api.checkUpdate().then(setUpdate, () => {});
     }, (e) => toast("error", errorText(e)));
   }, [report, toast]);
 
@@ -304,6 +309,20 @@ export function Manager() {
     if (added > 0) toast("info", added === 1 ? "1 groupe importé." : `${added} groupes importés.`);
   };
 
+  const onCheckUpdate = async () => {
+    const found = await run(api.checkUpdate());
+    if (found === undefined) return;
+    setUpdate(found);
+    if (!found) toast("info", `Tiroir est à jour (version ${state.version}).`);
+  };
+
+  const onInstallUpdate = async () => {
+    setInstalling(true);
+    await flush();
+    await run(api.installUpdate());
+    setInstalling(false);
+  };
+
   const existing = new Set(draft?.apps.map((a) => targetKey(a.target)) ?? []);
 
   return (
@@ -320,6 +339,20 @@ export function Manager() {
         onSettings={() => setSettingsOpen(true)}
       />
       <main className="main">
+        {update && (
+          <div className="update-bar" role="status">
+            <Refresh />
+            <span>
+              Tiroir {update.version} est disponible <span className="update-bar-current">(vous avez la {state.version})</span>
+            </span>
+            <button type="button" className="btn btn-accent" disabled={installing} onClick={() => void onInstallUpdate()}>
+              {installing ? "Téléchargement…" : update.canInstall ? "Installer" : "Télécharger"}
+            </button>
+            <button type="button" className="btn btn-subtle btn-icon" title="Plus tard" aria-label="Plus tard" onClick={() => setUpdate(null)}>
+              <Close />
+            </button>
+          </div>
+        )}
         {draft ? (
           <GroupEditor
             group={draft}
@@ -386,6 +419,8 @@ export function Manager() {
         onExport={() => void onExport()}
         onImport={() => void onImport()}
         onImportForeign={(folder) => void onImportForeign(folder)}
+        version={state.version}
+        onCheckUpdate={() => void onCheckUpdate()}
       />
       <ConfirmDialog
         open={confirmDelete}

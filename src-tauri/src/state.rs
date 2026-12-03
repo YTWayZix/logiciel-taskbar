@@ -79,6 +79,7 @@ pub struct StateDto {
     pub windows: bool,
     pub vibrancy: bool,
     pub warning: Option<String>,
+    pub version: &'static str,
 }
 
 #[derive(Serialize)]
@@ -138,6 +139,7 @@ impl AppState {
             windows: cfg!(windows),
             vibrancy: *self.vibrancy.lock().unwrap(),
             warning,
+            version: crate::update::CURRENT,
         }
     }
 
@@ -206,30 +208,13 @@ impl AppState {
         Ok(missing)
     }
 
-    /// Ajoute une ligne horodatée au journal. Au-delà de 256 Ko, l'ancien journal devient
-    /// `tiroir.log.old` : le fichier ne grossit pas sans fin.
+    /// Ajoute une ligne au journal (voir [`append_log`]).
     pub fn log(&self, line: &str) {
-        use std::io::Write;
-        if fs::metadata(&self.paths.log)
-            .map(|m| m.len() > 256 * 1024)
-            .unwrap_or(false)
-        {
-            let _ = fs::rename(&self.paths.log, self.paths.log.with_extension("log.old"));
-        }
-        if let Some(dir) = self.paths.log.parent() {
-            let _ = fs::create_dir_all(dir);
-        }
-        let ts = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        if let Ok(mut f) = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.paths.log)
-        {
-            let _ = writeln!(f, "[{ts}] {line}");
-        }
+        append_log(&self.paths.log, line);
+    }
+
+    pub fn log_path(&self) -> PathBuf {
+        self.paths.log.clone()
     }
 
     /// Recompose l'icône du groupe et réécrit son raccourci. `previous_name` : nom avant
@@ -403,6 +388,28 @@ pub fn safe_file_name(name: &str) -> String {
         format!("Groupe {cleaned}").trim().to_string()
     } else {
         cleaned
+    }
+}
+
+/// Ajoute une ligne horodatée au journal. Au-delà de 256 Ko, l'ancien journal devient
+/// `tiroir.log.old` : le fichier ne grossit pas sans fin.
+pub fn append_log(log: &Path, line: &str) {
+    use std::io::Write;
+    if fs::metadata(log)
+        .map(|m| m.len() > 256 * 1024)
+        .unwrap_or(false)
+    {
+        let _ = fs::rename(log, log.with_extension("log.old"));
+    }
+    if let Some(dir) = log.parent() {
+        let _ = fs::create_dir_all(dir);
+    }
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(log) {
+        let _ = writeln!(f, "[{ts}] {line}");
     }
 }
 

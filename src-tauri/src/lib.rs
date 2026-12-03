@@ -9,8 +9,10 @@ pub mod layout;
 pub mod model;
 pub mod platform;
 mod popup;
+mod session;
 mod state;
 pub mod store;
+mod update;
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -157,6 +159,8 @@ pub fn run() {
             commands::export_groups,
             commands::import_groups,
             commands::import_foreign,
+            commands::check_update,
+            commands::install_update,
             commands::get_autostart,
             commands::set_autostart,
             commands::popup_group,

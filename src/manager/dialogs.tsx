@@ -1,4 +1,4 @@
-import { Check, Download, FolderOpen, Search, Upload } from "../components/icons";
+import { Check, Download, FolderOpen, Refresh, Search, Upload } from "../components/icons";
 import { useEffect, useMemo, useState } from "react";
 import { AppIcon, Dialog, Segmented, Toggle } from "../components/ui";
 import { api, errorText } from "../lib/api";
@@ -313,6 +313,8 @@ export function SettingsDialog({
   onExport,
   onImport,
   onImportForeign,
+  version,
+  onCheckUpdate,
 }: {
   open: boolean;
   settings: Settings;
@@ -322,6 +324,8 @@ export function SettingsDialog({
   onExport: () => void;
   onImport: () => void;
   onImportForeign: (folder: boolean) => void;
+  version: string;
+  onCheckUpdate: () => void;
 }) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -382,8 +386,20 @@ export function SettingsDialog({
             <FolderOpen /> Dossier…
           </button>
         </div>
+        <h3 className="settings-section-title">Mises à jour</h3>
+        <Toggle
+          label="Chercher les mises à jour"
+          hint="À l'ouverture de cette fenêtre, auprès de GitHub."
+          checked={settings.checkUpdates}
+          onChange={(checkUpdates) => onChange({ ...settings, checkUpdates })}
+        />
+        <div>
+          <button type="button" className="btn" onClick={onCheckUpdate}>
+            <Refresh /> Chercher maintenant
+          </button>
+        </div>
         <p className="about">
-          Tiroir 0.1.0 · CenterCloud{windows ? "" : " · démo navigateur"}
+          Tiroir {version} · CenterCloud{windows ? "" : " · démo navigateur"}
         </p>
       </div>
       <div className="dialog-footer">

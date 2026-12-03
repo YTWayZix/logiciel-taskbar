@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run"
+    "check": "tsc --noEmit && vitest run",
+    "set-version": "node scripts/version.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

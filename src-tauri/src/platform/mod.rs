@@ -20,6 +20,15 @@ pub struct JumpTask {
     pub icon_index: i32,
 }
 
+/// Rectangle d'écran en pixels physiques.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
 /// Identifiant d'application de Tiroir lui-même (fenêtre de gestion).
 pub const APP_AUMID: &str = "CenterCloud.Tiroir";
 

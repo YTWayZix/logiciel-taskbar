@@ -57,7 +57,7 @@ const START_APPS: StartApp[] = [
 
 export function mockApi(): Api {
   let groups = sample();
-  let settings: Settings = { theme: "system", closeAfterLaunch: true };
+  let settings: Settings = { theme: "system", closeAfterLaunch: true, checkUpdates: true };
   let autostart = true;
   const icons: Record<string, string> = {};
   for (const g of groups) for (const a of g.apps) icons[a.id] = tile(a.name);
@@ -70,6 +70,7 @@ export function mockApi(): Api {
     accent: "#0067C0",
     windows: false,
     vibrancy: false,
+    version: "0.1.0",
     warning,
   });
   const delay = <T>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 60));
@@ -136,6 +137,16 @@ export function mockApi(): Api {
     exportGroups: async (_path, ids) => (ids ?? groups).length,
     importGroups: async () => delay(state("Import indisponible en démo.")),
     importForeign: async () => delay(state("Import indisponible en démo.")),
+    // `?maj` dans l'adresse simule une nouvelle version, pour voir le bandeau.
+    checkUpdate: async () =>
+      delay(
+        location.search.includes("maj")
+          ? { version: "0.2.0", notes: "", page: "https://github.com/", setupUrl: null, sumsUrl: null, canInstall: true }
+          : null,
+      ),
+    installUpdate: async () => {
+      throw new Error("Mise à jour indisponible en démo.");
+    },
     getAutostart: async () => autostart,
     setAutostart: async (enabled) => (autostart = enabled),
     popupGroup: async () => new URLSearchParams(location.search).get("group") ?? groups[0]?.id ?? null,

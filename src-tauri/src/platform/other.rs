@@ -5,7 +5,7 @@ use std::path::Path;
 
 use image::RgbaImage;
 
-use super::{JumpTask, StartApp};
+use super::{JumpTask, Rect, StartApp};
 use crate::model::Target;
 
 const ONLY_WINDOWS: &str = "Disponible sous Windows uniquement.";
@@ -44,5 +44,29 @@ pub fn accent_color() -> Option<String> {
 }
 
 pub fn reveal_in_explorer(_path: &Path) -> Result<(), String> {
+    Err(ONLY_WINDOWS.into())
+}
+
+pub fn top_level_windows() -> Vec<isize> {
+    Vec::new()
+}
+
+pub fn work_area_at_cursor() -> Option<Rect> {
+    None
+}
+
+pub fn place_window(_hwnd: isize, _rect: Rect) -> Result<(), String> {
+    Err(ONLY_WINDOWS.into())
+}
+
+pub fn http_get(_url: &str) -> Result<String, String> {
+    Err(ONLY_WINDOWS.into())
+}
+
+pub fn download(_url: &str, _dest: &Path) -> Result<(), String> {
+    Err(ONLY_WINDOWS.into())
+}
+
+pub fn file_sha256(_path: &Path) -> Result<String, String> {
     Err(ONLY_WINDOWS.into())
 }

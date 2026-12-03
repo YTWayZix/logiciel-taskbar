@@ -42,7 +42,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, PWSTR, w};
 
-use super::{APP_AUMID, JumpTask, StartApp};
+use super::{APP_AUMID, JumpTask, Rect, StartApp};
 use crate::grid_icon;
 use crate::model::Target;
 
@@ -576,6 +576,75 @@ pub fn start_apps() -> Result<Vec<StartApp>, String> {
     super::parse_start_apps(text.trim_start_matches('\u{feff}'))
 }
 
+/// Lance un script PowerShell sans fenêtre. Les valeurs venues de l'extérieur (adresse,
+/// chemin) passent par des variables d'environnement, jamais dans le texte du script.
+fn powershell(script: &str, env: &[(&str, &str)], what: &str) -> Result<String, String> {
+    let full = format!(
+        "$ProgressPreference = 'SilentlyContinue'; \
+         [Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; {script}"
+    );
+    let mut cmd = Command::new("powershell.exe");
+    cmd.args([
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        &full,
+    ])
+    .creation_flags(CREATE_NO_WINDOW);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let out = cmd.output().map_err(|e| format!("{what} : {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("{what} : {}", err.trim()));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .trim_start_matches('\u{feff}')
+        .to_string())
+}
+
+const UA: &str = "@{ 'User-Agent' = 'Tiroir'; 'Accept' = 'application/vnd.github+json' }";
+
+pub fn http_get(url: &str) -> Result<String, String> {
+    let script = format!(
+        "$r = Invoke-WebRequest -UseBasicParsing -Uri $env:TIROIR_URL -Headers {UA}; \
+         if ($r.Content -is [byte[]]) {{ [Text.Encoding]::UTF8.GetString($r.Content) }} \
+         else {{ $r.Content }}"
+    );
+    powershell(
+        &script,
+        &[("TIROIR_URL", url)],
+        "Connexion à GitHub impossible",
+    )
+}
+
+pub fn download(url: &str, dest: &Path) -> Result<(), String> {
+    let script = format!(
+        "Invoke-WebRequest -UseBasicParsing -Uri $env:TIROIR_URL -OutFile $env:TIROIR_OUT -Headers {UA}"
+    );
+    let dest = dest.to_string_lossy();
+    powershell(
+        &script,
+        &[("TIROIR_URL", url), ("TIROIR_OUT", &dest)],
+        "Téléchargement impossible",
+    )
+    .map(|_| ())
+}
+
+pub fn file_sha256(path: &Path) -> Result<String, String> {
+    let path = path.to_string_lossy();
+    powershell(
+        "(Get-FileHash -Algorithm SHA256 -LiteralPath $env:TIROIR_OUT).Hash",
+        &[("TIROIR_OUT", &path)],
+        "Vérification du fichier impossible",
+    )
+    .map(|h| h.trim().to_string())
+}
+
 pub fn accent_color() -> Option<String> {
     let _com = Com::init();
     let settings = UISettings::new().ok()?;
@@ -591,9 +660,171 @@ pub fn reveal_in_explorer(path: &Path) -> Result<(), String> {
         .map_err(|e| format!("Ouverture de l'Explorateur impossible : {e}"))
 }
 
+/// Fenêtres principales visibles des autres applications : celles qu'Alt+Tab montrerait.
+/// Exclut les fenêtres possédées (boîtes de dialogue), les outils flottants, les fenêtres
+/// sans titre, celles masquées par DWM (UWP en arrière-plan) et celles de Tiroir.
+pub fn top_level_windows() -> Vec<isize> {
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::EnumWindows;
+    use windows::core::BOOL;
+
+    unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let out = unsafe { &mut *(lparam.0 as *mut Vec<isize>) };
+        if is_app_window(hwnd) {
+            out.push(hwnd.0 as isize);
+        }
+        true.into()
+    }
+
+    let mut out: Vec<isize> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(collect), LPARAM(&mut out as *mut Vec<isize> as isize));
+    }
+    out
+}
+
+fn is_app_window(hwnd: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
+        GetWindowThreadProcessId, IsWindowVisible, WS_EX_TOOLWINDOW,
+    };
+    unsafe {
+        if !IsWindowVisible(hwnd).as_bool() || GetWindowTextLengthW(hwnd) == 0 {
+            return false;
+        }
+        if GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.is_invalid()) {
+            return false;
+        }
+        if GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as u32 & WS_EX_TOOLWINDOW.0 != 0 {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == GetCurrentProcessId() {
+            return false;
+        }
+        let mut cloaked = 0u32;
+        let ok = DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            &mut cloaked as *mut u32 as *mut c_void,
+            std::mem::size_of::<u32>() as u32,
+        );
+        !(ok.is_ok() && cloaked != 0)
+    }
+}
+
+/// Zone de travail (écran moins la barre des tâches) de l'écran sous le pointeur.
+pub fn work_area_at_cursor() -> Option<Rect> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    unsafe {
+        let mut pt = POINT::default();
+        GetCursorPos(&mut pt).ok()?;
+        let monitor = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        let mut info = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return None;
+        }
+        let r = info.rcWork;
+        Some(Rect {
+            x: r.left,
+            y: r.top,
+            w: r.right - r.left,
+            h: r.bottom - r.top,
+        })
+    }
+}
+
+/// Place une fenêtre dans `rect` (pixels physiques). Les fenêtres de Windows 10 et 11 ont
+/// une bordure invisible de quelques pixels, comprise dans leur taille : on l'ajoute au
+/// rectangle, sinon il resterait un jour visible entre deux fenêtres voisines.
+pub fn place_window(hwnd: isize, rect: Rect) -> Result<(), String> {
+    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, IsIconic, IsZoomed, SW_RESTORE, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowPos,
+        ShowWindow,
+    };
+    let hwnd = HWND(hwnd as *mut c_void);
+    unsafe {
+        if IsZoomed(hwnd).as_bool() || IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let mut outer = RECT::default();
+        let mut visible = RECT::default();
+        let (mut l, mut t, mut r, mut b) = (0, 0, 0, 0);
+        if GetWindowRect(hwnd, &mut outer).is_ok()
+            && DwmGetWindowAttribute(
+                hwnd,
+                DWMWA_EXTENDED_FRAME_BOUNDS,
+                &mut visible as *mut RECT as *mut c_void,
+                std::mem::size_of::<RECT>() as u32,
+            )
+            .is_ok()
+        {
+            l = visible.left - outer.left;
+            t = visible.top - outer.top;
+            r = outer.right - visible.right;
+            b = outer.bottom - visible.bottom;
+        }
+        SetWindowPos(
+            hwnd,
+            None,
+            rect.x - l,
+            rect.y - t,
+            rect.w + l + r,
+            rect.h + t + b,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        )
+        .map_err(win_err)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hashes_a_file() {
+        let path = std::env::temp_dir().join("tiroir-hash-test.txt");
+        std::fs::write(&path, b"abc").unwrap();
+        assert_eq!(
+            file_sha256(&path).unwrap().to_ascii_lowercase(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn window_helpers_do_not_fail() {
+        // Le poste d'intégration n'a pas toujours de bureau : on vérifie seulement que
+        // l'énumération aboutit et qu'un écran trouvé a une taille.
+        let _ = top_level_windows();
+        if let Some(r) = work_area_at_cursor() {
+            assert!(r.w > 0 && r.h > 0, "{r:?}");
+        }
+        assert!(
+            place_window(
+                0,
+                Rect {
+                    x: 0,
+                    y: 0,
+                    w: 10,
+                    h: 10
+                }
+            )
+            .is_err()
+        );
+    }
 
     fn read_shortcut(path: &Path) -> (String, String) {
         let _com = Com::init();
