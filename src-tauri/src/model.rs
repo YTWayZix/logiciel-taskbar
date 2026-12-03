@@ -1,0 +1,322 @@
+//! Données de Tiroir : groupes, applications, réglages.
+//!
+//! Tout ce module est pur (aucun accès disque ni système) : il se teste partout.
+
+use serde::{Deserialize, Serialize};
+
+pub const STORE_VERSION: u32 = 1;
+pub const MIN_COLUMNS: u8 = 1;
+pub const MAX_COLUMNS: u8 = 8;
+pub const DEFAULT_COLUMNS: u8 = 4;
+pub const MAX_NAME_LEN: usize = 60;
+
+pub fn new_id() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Store {
+    pub version: u32,
+    #[serde(default)]
+    pub groups: Vec<Group>,
+    #[serde(default)]
+    pub settings: Settings,
+}
+
+impl Default for Store {
+    fn default() -> Self {
+        Self { version: STORE_VERSION, groups: Vec::new(), settings: Settings::default() }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    #[serde(default)]
+    pub theme: Theme,
+    #[serde(default = "yes")]
+    pub close_after_launch: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { theme: Theme::System, close_after_launch: true }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub apps: Vec<AppEntry>,
+    #[serde(default = "default_columns")]
+    pub columns: u8,
+    #[serde(default)]
+    pub header: HeaderPosition,
+    #[serde(default = "yes")]
+    pub labels: bool,
+    #[serde(default)]
+    pub icon: GroupIcon,
+}
+
+fn default_columns() -> u8 {
+    DEFAULT_COLUMNS
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum HeaderPosition {
+    #[default]
+    Top,
+    Bottom,
+    Hidden,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+pub enum GroupIcon {
+    /// Icône composée à partir des quatre premières applications.
+    #[default]
+    Grid,
+    /// Icône de la première application.
+    First,
+    /// Fichier choisi par l'utilisateur (.ico, .png, .exe).
+    Custom { path: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEntry {
+    pub id: String,
+    pub name: String,
+    pub target: Target,
+    #[serde(default)]
+    pub args: String,
+    #[serde(default)]
+    pub admin: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+pub enum Target {
+    /// Un fichier : .exe, .lnk, .url, document…
+    Path { path: String },
+    /// Une application du dossier « Applications » de Windows (UWP comprises).
+    AppsFolder { app_id: String },
+}
+
+impl Target {
+    /// Ce que l'on passe à ShellExecute.
+    pub fn shell_target(&self) -> String {
+        match self {
+            Target::Path { path } => path.clone(),
+            Target::AppsFolder { app_id } => format!("shell:AppsFolder\\{app_id}"),
+        }
+    }
+}
+
+impl Group {
+    pub fn new(name: &str) -> Self {
+        Self {
+            id: new_id(),
+            name: name.to_string(),
+            apps: Vec::new(),
+            columns: DEFAULT_COLUMNS,
+            header: HeaderPosition::Top,
+            labels: true,
+            icon: GroupIcon::Grid,
+        }
+    }
+
+    /// Ramène un groupe reçu de l'interface dans des bornes sûres.
+    pub fn normalized(mut self) -> Result<Self, String> {
+        let name = self.name.trim();
+        if name.is_empty() {
+            return Err("Le groupe doit avoir un nom.".into());
+        }
+        self.name = name.chars().take(MAX_NAME_LEN).collect();
+        self.columns = self.columns.clamp(MIN_COLUMNS, MAX_COLUMNS);
+        for app in &mut self.apps {
+            app.name = app.name.trim().chars().take(MAX_NAME_LEN).collect();
+            if app.name.is_empty() {
+                app.name = fallback_name(&app.target);
+            }
+        }
+        Ok(self)
+    }
+
+    /// Copie avec de nouveaux identifiants, pour « Dupliquer » et l'import.
+    pub fn duplicated(&self, suffix: &str) -> Self {
+        let mut copy = self.clone();
+        copy.id = new_id();
+        if !suffix.is_empty() {
+            copy.name = format!("{} {suffix}", self.name).chars().take(MAX_NAME_LEN).collect();
+        }
+        for app in &mut copy.apps {
+            app.id = new_id();
+        }
+        copy
+    }
+
+    pub fn app(&self, app_id: &str) -> Option<&AppEntry> {
+        self.apps.iter().find(|a| a.id == app_id)
+    }
+}
+
+impl Store {
+    pub fn group(&self, id: &str) -> Option<&Group> {
+        self.groups.iter().find(|g| g.id == id)
+    }
+
+    /// Remplace le groupe de même id, ou l'ajoute en fin de liste.
+    pub fn upsert(&mut self, group: Group) {
+        match self.groups.iter_mut().find(|g| g.id == group.id) {
+            Some(slot) => *slot = group,
+            None => self.groups.push(group),
+        }
+    }
+
+    pub fn remove(&mut self, id: &str) -> Option<Group> {
+        let index = self.groups.iter().position(|g| g.id == id)?;
+        Some(self.groups.remove(index))
+    }
+
+    /// Réordonne selon `ids`. Les groupes absents de la liste gardent leur ordre, à la fin :
+    /// un ordre partiel venu de l'interface ne doit jamais faire disparaître un groupe.
+    pub fn reorder(&mut self, ids: &[String]) {
+        let mut ordered = Vec::with_capacity(self.groups.len());
+        for id in ids {
+            if let Some(i) = self.groups.iter().position(|g| &g.id == id) {
+                ordered.push(self.groups.remove(i));
+            }
+        }
+        ordered.append(&mut self.groups);
+        self.groups = ordered;
+    }
+}
+
+/// Nom lisible tiré d'une cible : « C:\…\Code.exe » → « Code ».
+pub fn fallback_name(target: &Target) -> String {
+    match target {
+        Target::Path { path } => {
+            let file = path.rsplit(['\\', '/']).next().unwrap_or(path);
+            let stem = match file.rfind('.') {
+                Some(0) | None => file,
+                Some(i) => &file[..i],
+            };
+            if stem.is_empty() { "Application".into() } else { stem.to_string() }
+        }
+        Target::AppsFolder { app_id } => {
+            // « Microsoft.WindowsCalculator_8wekyb3d8bbwe!App » → « WindowsCalculator »
+            let family = app_id.split('!').next().unwrap_or(app_id);
+            let package = family.split('_').next().unwrap_or(family);
+            package.rsplit('.').next().unwrap_or(package).to_string()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app(path: &str) -> AppEntry {
+        AppEntry {
+            id: new_id(),
+            name: String::new(),
+            target: Target::Path { path: path.into() },
+            args: String::new(),
+            admin: false,
+        }
+    }
+
+    #[test]
+    fn fallback_name_strips_folder_and_extension() {
+        assert_eq!(fallback_name(&Target::Path { path: r"C:\Apps\Code.exe".into() }), "Code");
+        assert_eq!(fallback_name(&Target::Path { path: "/opt/my.app.lnk".into() }), "my.app");
+        assert_eq!(fallback_name(&Target::Path { path: r"C:\.hidden".into() }), ".hidden");
+        assert_eq!(
+            fallback_name(&Target::AppsFolder {
+                app_id: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into()
+            }),
+            "WindowsCalculator"
+        );
+    }
+
+    #[test]
+    fn normalized_rejects_blank_name_and_clamps() {
+        let mut g = Group::new("   ");
+        assert!(g.clone().normalized().is_err());
+        g.name = "  Dev  ".into();
+        g.columns = 42;
+        g.apps.push(app(r"C:\x\Terminal.exe"));
+        let n = g.normalized().unwrap();
+        assert_eq!(n.name, "Dev");
+        assert_eq!(n.columns, MAX_COLUMNS);
+        assert_eq!(n.apps[0].name, "Terminal");
+    }
+
+    #[test]
+    fn duplicated_gets_fresh_ids() {
+        let mut g = Group::new("Jeux");
+        g.apps.push(app("a.exe"));
+        let d = g.duplicated("(copie)");
+        assert_ne!(d.id, g.id);
+        assert_ne!(d.apps[0].id, g.apps[0].id);
+        assert_eq!(d.name, "Jeux (copie)");
+    }
+
+    #[test]
+    fn reorder_keeps_unlisted_groups() {
+        let mut s = Store::default();
+        let (a, b, c) = (Group::new("a"), Group::new("b"), Group::new("c"));
+        let ids = [a.id.clone(), b.id.clone(), c.id.clone()];
+        s.groups = vec![a, b, c];
+        s.reorder(&[ids[2].clone(), "inconnu".into(), ids[0].clone()]);
+        let names: Vec<_> = s.groups.iter().map(|g| g.name.as_str()).collect();
+        assert_eq!(names, ["c", "a", "b"]);
+    }
+
+    #[test]
+    fn upsert_replaces_or_appends() {
+        let mut s = Store::default();
+        let mut g = Group::new("a");
+        s.upsert(g.clone());
+        g.name = "b".into();
+        s.upsert(g.clone());
+        assert_eq!(s.groups.len(), 1);
+        assert_eq!(s.groups[0].name, "b");
+        s.upsert(Group::new("c"));
+        assert_eq!(s.groups.len(), 2);
+    }
+
+    #[test]
+    fn json_round_trip_and_defaults() {
+        let raw = r#"{"version":1,"groups":[{"id":"x","name":"Dev","apps":[
+            {"id":"a","name":"Calc","target":{"kind":"appsFolder","appId":"Calc!App"}}]}]}"#;
+        let s: Store = serde_json::from_str(raw).unwrap();
+        let g = &s.groups[0];
+        assert_eq!(g.columns, DEFAULT_COLUMNS);
+        assert!(g.labels);
+        assert_eq!(g.icon, GroupIcon::Grid);
+        assert!(s.settings.close_after_launch);
+        assert_eq!(g.apps[0].target.shell_target(), r"shell:AppsFolder\Calc!App");
+        let back: Store = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back, s);
+    }
+}
