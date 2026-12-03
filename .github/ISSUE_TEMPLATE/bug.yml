@@ -1,0 +1,54 @@
+name: Signaler un problème
+description: Quelque chose ne marche pas comme prévu.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Merci de prendre le temps de signaler ce problème. Plus il est précis, plus il se corrige vite.
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que vous avez fait, ce que vous attendiez, ce qui est arrivé.
+      placeholder: "J'ai cliqué sur « Tout lancer » dans le groupe Jeux, Steam ne s'ouvre pas."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de Tiroir
+      description: En bas de la fenêtre Réglages (engrenage).
+      placeholder: "0.6.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation
+      options:
+        - Installateur (setup)
+        - Version portable
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal
+      description: |
+        Le contenu de `%LOCALAPPDATA%\pro.centercloud.tiroir\tiroir.log`, s'il en existe un.
+        Relisez-le avant de l'envoyer : il contient les chemins de vos applications.
+      render: text
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures d'écran
+      description: Glissez une image ici si elle aide à comprendre.

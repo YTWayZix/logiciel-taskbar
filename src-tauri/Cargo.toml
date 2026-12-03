@@ -3,6 +3,8 @@ name = "tiroir"
 version = "0.6.0"
 description = "Groupes d'applications pour la barre des tâches Windows"
 authors = ["CenterCloud"]
+license = "MIT"
+repository = "https://github.com/YTWayZix/logiciel-taskbar"
 edition = "2024"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
