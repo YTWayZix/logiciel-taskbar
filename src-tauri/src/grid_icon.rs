@@ -50,24 +50,36 @@ pub fn to_ico(image: &RgbaImage) -> Result<Vec<u8>, String> {
         image::codecs::png::PngEncoder::new(&mut png)
             .write_image(scaled.as_raw(), size, size, ExtendedColorType::Rgba8)
             .map_err(|e| e.to_string())?;
-        frames.push(IcoFrame::with_encoded(png, size, size, ExtendedColorType::Rgba8).map_err(|e| e.to_string())?);
+        frames.push(
+            IcoFrame::with_encoded(png, size, size, ExtendedColorType::Rgba8)
+                .map_err(|e| e.to_string())?,
+        );
     }
     let mut out = Cursor::new(Vec::new());
-    IcoEncoder::new(&mut out).encode_images(&frames).map_err(|e| e.to_string())?;
+    IcoEncoder::new(&mut out)
+        .encode_images(&frames)
+        .map_err(|e| e.to_string())?;
     Ok(out.into_inner())
 }
 
 pub fn to_png(image: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut png = Vec::new();
     image::codecs::png::PngEncoder::new(&mut png)
-        .write_image(image.as_raw(), image.width(), image.height(), ExtendedColorType::Rgba8)
+        .write_image(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+            ExtendedColorType::Rgba8,
+        )
         .map_err(|e| e.to_string())?;
     Ok(png)
 }
 
 /// Lit une image (.png, .ico, .jpg…) depuis le disque.
 pub fn load(path: &Path) -> Result<RgbaImage, String> {
-    image::open(path).map(|i| i.to_rgba8()).map_err(|e| format!("Image illisible ({}) : {e}", path.display()))
+    image::open(path)
+        .map(|i| i.to_rgba8())
+        .map_err(|e| format!("Image illisible ({}) : {e}", path.display()))
 }
 
 /// Pixels BGRA à alpha prémultiplié (sortie de `GetDIBits`) → RGBA droit.
@@ -91,8 +103,38 @@ pub fn from_bgra_premultiplied(w: u32, h: u32, mut buf: Vec<u8>) -> Option<RgbaI
     RgbaImage::from_raw(w, h, buf)
 }
 
+/// Icône classique (`HICON`) : couleur en BGRA prémultiplié + masque lu en BGRA 32 bits.
+/// Sans canal alpha, la transparence vient du masque : pixel blanc = transparent.
+pub fn from_bgra_with_mask(
+    w: u32,
+    h: u32,
+    color: Vec<u8>,
+    mask: Option<Vec<u8>>,
+) -> Option<RgbaImage> {
+    let has_alpha = color.chunks_exact(4).any(|p| p[3] != 0);
+    let mut img = from_bgra_premultiplied(w, h, color)?;
+    if !has_alpha
+        && let Some(mask) = mask
+        && mask.len() == (w * h * 4) as usize
+    {
+        for (px, m) in img.pixels_mut().zip(mask.chunks_exact(4)) {
+            if m[0] > 127 {
+                px[3] = 0;
+            }
+        }
+    }
+    Some(img)
+}
+
+/// Vrai si l'image n'a aucun pixel visible (certaines extractions rendent un carré vide).
+pub fn is_blank(img: &RgbaImage) -> bool {
+    img.pixels().all(|p| p[3] == 0)
+}
+
 pub fn decode_png(bytes: &[u8]) -> Result<RgbaImage, String> {
-    image::load_from_memory(bytes).map(|i| i.to_rgba8()).map_err(|e| e.to_string())
+    image::load_from_memory(bytes)
+        .map(|i| i.to_rgba8())
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -119,14 +161,24 @@ mod tests {
 
     #[test]
     fn grid_places_four_icons_in_quadrants() {
-        let colors = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [9, 9, 9, 255], [7, 7, 7, 255]];
+        let colors = [
+            [255, 0, 0, 255],
+            [0, 255, 0, 255],
+            [0, 0, 255, 255],
+            [9, 9, 9, 255],
+            [7, 7, 7, 255],
+        ];
         let icons: Vec<_> = colors.iter().map(|c| solid(*c)).collect();
         let img = compose(&icons).unwrap();
         assert_eq!(*img.get_pixel(60, 60), Rgba(colors[0]));
         assert_eq!(*img.get_pixel(196, 60), Rgba(colors[1]));
         assert_eq!(*img.get_pixel(60, 196), Rgba(colors[2]));
         assert_eq!(*img.get_pixel(196, 196), Rgba(colors[3]));
-        assert_eq!(img.get_pixel(128, 128)[3], 0, "l'intervalle central reste transparent");
+        assert_eq!(
+            img.get_pixel(128, 128)[3],
+            0,
+            "l'intervalle central reste transparent"
+        );
     }
 
     #[test]
@@ -142,11 +194,30 @@ mod tests {
     }
 
     #[test]
+    fn legacy_icon_uses_mask() {
+        // Deux pixels sans alpha ; le masque rend le second transparent.
+        let color = vec![10, 20, 30, 0, 40, 50, 60, 0];
+        let mask = vec![0, 0, 0, 0, 255, 255, 255, 0];
+        let img = from_bgra_with_mask(2, 1, color.clone(), Some(mask)).unwrap();
+        assert_eq!(*img.get_pixel(0, 0), Rgba([30, 20, 10, 255]));
+        assert_eq!(img.get_pixel(1, 0)[3], 0);
+        // Avec alpha, le masque est ignoré.
+        let img = from_bgra_with_mask(1, 1, vec![1, 2, 3, 255], Some(vec![255; 4])).unwrap();
+        assert_eq!(img.get_pixel(0, 0)[3], 255);
+        assert!(from_bgra_with_mask(2, 1, color, None).is_some());
+        assert!(is_blank(&RgbaImage::new(2, 2)));
+        assert!(!is_blank(&img));
+    }
+
+    #[test]
     fn ico_round_trip() {
         let img = compose(&[solid([10, 20, 30, 255])]).unwrap();
         let ico = to_ico(&img).unwrap();
         assert_eq!(&ico[..4], &[0, 0, 1, 0], "en-tête ICO");
-        assert_eq!(u16::from_le_bytes([ico[4], ico[5]]) as usize, ICO_SIZES.len());
+        assert_eq!(
+            u16::from_le_bytes([ico[4], ico[5]]) as usize,
+            ICO_SIZES.len()
+        );
         let decoded = image::load_from_memory_with_format(&ico, image::ImageFormat::Ico).unwrap();
         assert_eq!(decoded.width(), 256);
     }

@@ -92,6 +92,9 @@ export function mockApi(): Api {
       groups = groups.filter((g) => g.id !== id);
       return delay(state());
     },
+    async refreshIcons() {
+      return delay(state());
+    },
     async duplicateGroup(id) {
       const i = groups.findIndex((g) => g.id === id);
       if (i < 0) throw "Ce groupe n'existe plus.";

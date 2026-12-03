@@ -6,7 +6,10 @@
 
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
 
 use crate::layout::{self, Point, Rect, Size};
 use crate::state::AppState;
@@ -20,20 +23,21 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     if let Some(w) = app.get_webview_window(LABEL) {
         return Ok(w);
     }
-    let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?view=popup".into()))
-        .title("Tiroir")
-        .inner_size(layout::EMPTY_W, layout::EMPTY_H)
-        .decorations(false)
-        .transparent(true)
-        .shadow(true)
-        .resizable(false)
-        .maximizable(false)
-        .minimizable(false)
-        .skip_taskbar(true)
-        .always_on_top(true)
-        .visible(false)
-        .focused(false)
-        .build()?;
+    let window =
+        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?view=popup".into()))
+            .title("Tiroir")
+            .inner_size(layout::EMPTY_W, layout::EMPTY_H)
+            .decorations(false)
+            .transparent(true)
+            .shadow(true)
+            .resizable(false)
+            .maximizable(false)
+            .minimizable(false)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .visible(false)
+            .focused(false)
+            .build()?;
     let applied = apply_vibrancy(&window);
     *app.state::<AppState>().vibrancy.lock().unwrap() = applied;
     Ok(window)
@@ -41,7 +45,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 
 #[cfg(windows)]
 fn apply_vibrancy(window: &WebviewWindow) -> bool {
-    window_vibrancy::apply_mica(window, None).is_ok() || window_vibrancy::apply_acrylic(window, Some((32, 32, 32, 160))).is_ok()
+    window_vibrancy::apply_mica(window, None).is_ok()
+        || window_vibrancy::apply_acrylic(window, Some((32, 32, 32, 160))).is_ok()
 }
 
 #[cfg(not(windows))]
@@ -51,7 +56,11 @@ fn apply_vibrancy(_window: &WebviewWindow) -> bool {
 
 pub fn open(app: &AppHandle, group_id: &str) -> Result<(), String> {
     let state = app.state::<AppState>();
-    let group = state.snapshot().group(group_id).cloned().ok_or("Ce groupe n'existe plus.")?;
+    let group = state
+        .snapshot()
+        .group(group_id)
+        .cloned()
+        .ok_or("Ce groupe n'existe plus.")?;
     let window = create(app).map_err(|e| e.to_string())?;
 
     {
@@ -88,10 +97,25 @@ pub fn open(app: &AppHandle, group_id: &str) -> Result<(), String> {
             w: wa.size.width as f64,
             h: wa.size.height as f64,
         };
-        let physical = Size { w: size.w * scale, h: size.h * scale };
-        let pos = layout::popup_position(mon, work, Point { x: cursor.x, y: cursor.y }, physical, scale);
+        let physical = Size {
+            w: size.w * scale,
+            h: size.h * scale,
+        };
+        let pos = layout::popup_position(
+            mon,
+            work,
+            Point {
+                x: cursor.x,
+                y: cursor.y,
+            },
+            physical,
+            scale,
+        );
         let _ = window.set_size(LogicalSize::new(size.w, size.h));
-        let _ = window.set_position(PhysicalPosition::new(pos.x.round() as i32, pos.y.round() as i32));
+        let _ = window.set_position(PhysicalPosition::new(
+            pos.x.round() as i32,
+            pos.y.round() as i32,
+        ));
     } else {
         let _ = window.set_size(LogicalSize::new(size.w, size.h));
         let _ = window.center();
@@ -115,7 +139,9 @@ pub fn hide(app: &AppHandle) {
 
 /// Perte de focus : on masque, et on retient l'instant pour reconnaître un second clic.
 pub fn on_blur(app: &AppHandle) {
-    let Some(w) = app.get_webview_window(LABEL) else { return };
+    let Some(w) = app.get_webview_window(LABEL) else {
+        return;
+    };
     if !w.is_visible().unwrap_or(false) {
         return;
     }

@@ -24,8 +24,12 @@ pub fn load(path: &Path) -> Result<Store, String> {
         Ok(store) => Ok(store),
         Err(_) => {
             let backup = path.with_extension(format!("json.bad-{}", now_secs()));
-            fs::rename(path, &backup)
-                .map_err(|e| format!("{} est illisible et n'a pas pu être mis de côté : {e}", path.display()))?;
+            fs::rename(path, &backup).map_err(|e| {
+                format!(
+                    "{} est illisible et n'a pas pu être mis de côté : {e}",
+                    path.display()
+                )
+            })?;
             Ok(Store::default())
         }
     }
@@ -42,7 +46,8 @@ pub fn save(path: &Path, store: &Store) -> Result<(), String> {
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
-        fs::create_dir_all(dir).map_err(|e| format!("Création de {} impossible : {e}", dir.display()))?;
+        fs::create_dir_all(dir)
+            .map_err(|e| format!("Création de {} impossible : {e}", dir.display()))?;
     }
     let tmp = tmp_path(path);
     let result = (|| {
@@ -59,13 +64,19 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn tmp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    let mut name = path
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
     name.push(".tmp");
     path.with_file_name(name)
 }
 
 fn now_secs() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -76,7 +87,11 @@ struct ExportFile {
 }
 
 pub fn export(path: &Path, groups: &[Group]) -> Result<(), String> {
-    let file = ExportFile { format: EXPORT_FORMAT.into(), version: STORE_VERSION, groups: groups.to_vec() };
+    let file = ExportFile {
+        format: EXPORT_FORMAT.into(),
+        version: STORE_VERSION,
+        groups: groups.to_vec(),
+    };
     let json = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
     write_atomic(path, json.as_bytes())
 }
@@ -84,9 +99,10 @@ pub fn export(path: &Path, groups: &[Group]) -> Result<(), String> {
 /// Lit un export. Les groupes reçoivent de nouveaux identifiants : l'import AJOUTE, il ne
 /// remplace jamais un groupe existant, même s'il vient de la même machine.
 pub fn import(path: &Path) -> Result<Vec<Group>, String> {
-    let raw = fs::read_to_string(path).map_err(|e| format!("Lecture de {} impossible : {e}", path.display()))?;
-    let file: ExportFile =
-        serde_json::from_str(&raw).map_err(|_| "Ce fichier n'est pas un export Tiroir valide.".to_string())?;
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Lecture de {} impossible : {e}", path.display()))?;
+    let file: ExportFile = serde_json::from_str(&raw)
+        .map_err(|_| "Ce fichier n'est pas un export Tiroir valide.".to_string())?;
     if file.format != EXPORT_FORMAT {
         return Err("Ce fichier n'est pas un export Tiroir valide.".into());
     }
@@ -129,7 +145,11 @@ mod tests {
         let kept: Vec<_> = fs::read_dir(dir.path())
             .unwrap()
             .filter_map(|e| e.ok())
-            .filter(|e| e.file_name().to_string_lossy().starts_with("groups.json.bad-"))
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("groups.json.bad-")
+            })
             .collect();
         assert_eq!(kept.len(), 1);
         assert_eq!(fs::read_to_string(kept[0].path()).unwrap(), "{ pas du json");

@@ -90,8 +90,11 @@ pub fn run() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } =
-                        event
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
                     {
                         show_manager(tray.app_handle(), None);
                     }
@@ -120,6 +123,7 @@ pub fn run() {
             commands::get_state,
             commands::save_group,
             commands::delete_group,
+            commands::refresh_icons,
             commands::duplicate_group,
             commands::reorder_groups,
             commands::set_settings,

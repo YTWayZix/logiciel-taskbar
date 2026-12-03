@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AppWindow, Copy, FolderOpen, LayoutGrid, Pin, Play, ShieldCheck, SquareTerminal, Trash2, X } from "lucide-react";
+import { AppWindow, Copy, FolderOpen, LayoutGrid, Pin, Play, RefreshCw, ShieldCheck, SquareTerminal, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon, Segmented, Toggle } from "../components/ui";
 import { moveItem, popupSize } from "../lib/group";
@@ -32,6 +32,7 @@ export function GroupEditor({
   onPin,
   onLaunchAll,
   onDuplicate,
+  onRefreshIcons,
   onDelete,
 }: {
   group: Group;
@@ -47,6 +48,7 @@ export function GroupEditor({
   onPin: () => void;
   onLaunchAll: () => void;
   onDuplicate: () => void;
+  onRefreshIcons: () => void;
   onDelete: () => void;
 }) {
   const nameRef = useRef<HTMLInputElement>(null);
@@ -121,6 +123,16 @@ export function GroupEditor({
             </button>
             <button type="button" className="btn" onClick={onAddStart}>
               <AppWindow /> Menu Démarrer…
+            </button>
+            <button
+              type="button"
+              className="btn btn-subtle btn-icon"
+              onClick={onRefreshIcons}
+              disabled={group.apps.length === 0}
+              title="Actualiser les icônes"
+              aria-label="Actualiser les icônes"
+            >
+              <RefreshCw />
             </button>
           </div>
           {group.apps.length === 0 ? (

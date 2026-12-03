@@ -19,6 +19,7 @@ pub struct Paths {
     pub icons: PathBuf,
     pub group_icons: PathBuf,
     pub shortcuts: PathBuf,
+    pub log: PathBuf,
 }
 
 impl Paths {
@@ -28,6 +29,7 @@ impl Paths {
             icons: data.join("icons"),
             group_icons: data.join("group-icons"),
             shortcuts: data.join("Raccourcis"),
+            log: data.join("tiroir.log"),
         }
     }
 
@@ -44,7 +46,8 @@ impl Paths {
     }
 
     pub fn shortcut(&self, group_name: &str) -> PathBuf {
-        self.shortcuts.join(format!("{}.lnk", safe_file_name(group_name)))
+        self.shortcuts
+            .join(format!("{}.lnk", safe_file_name(group_name)))
     }
 }
 
@@ -95,7 +98,10 @@ impl AppState {
             exe,
             accent: platform::accent_color(),
             vibrancy: Mutex::new(false),
-            popup: Mutex::new(Popup { group_id: None, hidden_at: None }),
+            popup: Mutex::new(Popup {
+                group_id: None,
+                hidden_at: None,
+            }),
         }
     }
 
@@ -149,23 +155,76 @@ impl AppState {
         ResolvedApp { entry, icon }
     }
 
-    /// Extrait l'icône d'une entrée si elle manque. Échec silencieux : une app sans icône
-    /// reste lançable, l'interface affiche son initiale.
-    pub fn cache_icon(&self, entry: &AppEntry) {
+    /// Extrait l'icône d'une entrée si elle manque. Rend `false` si elle reste introuvable :
+    /// l'app reste lançable, l'interface affiche son initiale, et le détail de chaque
+    /// tentative part dans `tiroir.log` (sans lui, impossible de savoir pourquoi une icône
+    /// manque chez un utilisateur).
+    pub fn cache_icon(&self, entry: &AppEntry) -> bool {
         let path = self.paths.app_icon(&entry.id);
         if path.exists() {
-            return;
+            return true;
         }
-        if let Ok(img) = platform::extract_icon(&entry.target, ICON_SIZE)
-            && let Ok(png) = grid_icon::to_png(&img)
+        let result = platform::extract_icon(&entry.target, ICON_SIZE)
+            .and_then(|img| grid_icon::to_png(&img))
+            .and_then(|png| store::write_atomic(&path, &png));
+        match result {
+            Ok(()) => true,
+            Err(e) => {
+                self.log(&format!("{} : {e}", entry.name));
+                false
+            }
+        }
+    }
+
+    /// Réextrait les icônes d'un groupe (après une mise à jour d'app, ou si une icône
+    /// manquait). Rend les noms des apps toujours sans icône.
+    pub fn refresh_icons(&self, group: &Group) -> Result<Vec<String>, String> {
+        for app in &group.apps {
+            let _ = fs::remove_file(self.paths.app_icon(&app.id));
+        }
+        let missing: Vec<String> = group
+            .apps
+            .iter()
+            .filter(|a| !self.cache_icon(a))
+            .map(|a| a.name.clone())
+            .collect();
+        self.sync_group_files(group, None)?;
+        Ok(missing)
+    }
+
+    /// Ajoute une ligne horodatée au journal. Au-delà de 256 Ko, l'ancien journal devient
+    /// `tiroir.log.old` : le fichier ne grossit pas sans fin.
+    pub fn log(&self, line: &str) {
+        use std::io::Write;
+        if fs::metadata(&self.paths.log)
+            .map(|m| m.len() > 256 * 1024)
+            .unwrap_or(false)
         {
-            let _ = store::write_atomic(&path, &png);
+            let _ = fs::rename(&self.paths.log, self.paths.log.with_extension("log.old"));
+        }
+        if let Some(dir) = self.paths.log.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if let Ok(mut f) = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.paths.log)
+        {
+            let _ = writeln!(f, "[{ts}] {line}");
         }
     }
 
     /// Recompose l'icône du groupe et réécrit son raccourci. `previous_name` : nom avant
     /// modification, pour effacer l'ancien raccourci après un renommage.
-    pub fn sync_group_files(&self, group: &Group, previous_name: Option<&str>) -> Result<(), String> {
+    pub fn sync_group_files(
+        &self,
+        group: &Group,
+        previous_name: Option<&str>,
+    ) -> Result<(), String> {
         for app in &group.apps {
             self.cache_icon(app);
         }
@@ -186,7 +245,11 @@ impl AppState {
             let _ = fs::remove_file(self.paths.shortcut(old));
         }
         // Sans icône composée, le raccourci prend celle de Tiroir.
-        let icon = if image.is_some() { ico_path } else { self.exe.clone() };
+        let icon = if image.is_some() {
+            ico_path
+        } else {
+            self.exe.clone()
+        };
         platform::create_shortcut(
             &self.paths.shortcut(&group.name),
             &self.exe,
@@ -211,13 +274,19 @@ impl AppState {
             GroupIcon::First => grid_icon::compose(&app_icons(1)),
             GroupIcon::Custom { path } => {
                 let p = Path::new(path);
-                let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                let ext = p
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
                 let custom = if matches!(ext.as_str(), "exe" | "dll" | "lnk") {
                     platform::extract_icon(&Target::Path { path: path.clone() }, 256).ok()
                 } else {
                     grid_icon::load(p).ok()
                 };
-                custom.and_then(|img| grid_icon::compose(&[img])).or_else(|| grid_icon::compose(&app_icons(4)))
+                custom
+                    .and_then(|img| grid_icon::compose(&[img]))
+                    .or_else(|| grid_icon::compose(&app_icons(4)))
             }
         }
     }
@@ -234,8 +303,11 @@ impl AppState {
     /// Efface les icônes d'entrées qui n'existent plus (apps retirées, ajouts abandonnés).
     pub fn prune_icons(&self) {
         let s = self.snapshot();
-        let live: std::collections::HashSet<String> =
-            s.groups.iter().flat_map(|g| g.apps.iter().map(|a| format!("{}.png", a.id))).collect();
+        let live: std::collections::HashSet<String> = s
+            .groups
+            .iter()
+            .flat_map(|g| g.apps.iter().map(|a| format!("{}.png", a.id)))
+            .collect();
         if let Ok(entries) = fs::read_dir(&self.paths.icons) {
             for e in entries.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
@@ -249,18 +321,27 @@ impl AppState {
 
 fn data_url(path: &Path) -> Option<String> {
     let bytes = fs::read(path).ok()?;
-    Some(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    Some(format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
 }
 
 /// Nom de fichier Windows valide tiré d'un nom de groupe.
 pub fn safe_file_name(name: &str) -> String {
     const RESERVED: [&str; 22] = [
-        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1",
-        "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+        "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
     let cleaned: String = name
         .chars()
-        .map(|c| if c.is_control() || r#"<>:"/\|?*"#.contains(c) { '_' } else { c })
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     let cleaned = cleaned.trim().trim_end_matches(['.', ' ']).to_string();
     if cleaned.is_empty() || RESERVED.contains(&cleaned.to_ascii_uppercase().as_str()) {
@@ -290,8 +371,19 @@ mod tests {
         let mut g = Group::new("Dev");
         // Hors Windows, create_shortcut est un bouchon : on vérifie l'icône composée.
         let img = image::RgbaImage::from_pixel(64, 64, image::Rgba([1, 2, 3, 255]));
-        let entry = state.resolve(Some("A".into()), Target::Path { path: "a.exe".into() }).entry;
-        store::write_atomic(&state.paths.app_icon(&entry.id), &grid_icon::to_png(&img).unwrap()).unwrap();
+        let entry = state
+            .resolve(
+                Some("A".into()),
+                Target::Path {
+                    path: "a.exe".into(),
+                },
+            )
+            .entry;
+        store::write_atomic(
+            &state.paths.app_icon(&entry.id),
+            &grid_icon::to_png(&img).unwrap(),
+        )
+        .unwrap();
         g.apps.push(entry);
         state.sync_group_files(&g, None).unwrap();
         assert!(state.paths.group_ico(&g.id).exists());
@@ -306,12 +398,41 @@ mod tests {
     }
 
     #[test]
+    fn missing_icon_is_logged_and_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = AppState::load(dir.path(), PathBuf::from("tiroir.exe"));
+        let mut g = Group::new("g");
+        let entry = state
+            .resolve(
+                Some("Fantôme".into()),
+                Target::Path {
+                    path: r"C:\nexiste\pas.exe".into(),
+                },
+            )
+            .entry;
+        g.apps.push(entry);
+        assert_eq!(
+            state.refresh_icons(&g).unwrap(),
+            vec!["Fantôme".to_string()]
+        );
+        let log = fs::read_to_string(&state.paths.log).unwrap();
+        assert!(log.contains("Fantôme"), "{log}");
+    }
+
+    #[test]
     fn prune_removes_orphan_icons_only() {
         let dir = tempfile::tempdir().unwrap();
         let state = AppState::load(dir.path(), PathBuf::from("tiroir.exe"));
         let mut s = Store::default();
         let mut g = Group::new("g");
-        let kept = state.resolve(None, Target::Path { path: "a.exe".into() }).entry;
+        let kept = state
+            .resolve(
+                None,
+                Target::Path {
+                    path: "a.exe".into(),
+                },
+            )
+            .entry;
         g.apps.push(kept.clone());
         s.groups.push(g);
         state.persist(&s).unwrap();

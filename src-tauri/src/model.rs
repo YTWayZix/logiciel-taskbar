@@ -26,7 +26,11 @@ pub struct Store {
 
 impl Default for Store {
     fn default() -> Self {
-        Self { version: STORE_VERSION, groups: Vec::new(), settings: Settings::default() }
+        Self {
+            version: STORE_VERSION,
+            groups: Vec::new(),
+            settings: Settings::default(),
+        }
     }
 }
 
@@ -45,7 +49,10 @@ fn yes() -> bool {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: Theme::System, close_after_launch: true }
+        Self {
+            theme: Theme::System,
+            close_after_launch: true,
+        }
     }
 }
 
@@ -89,7 +96,11 @@ pub enum HeaderPosition {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
 pub enum GroupIcon {
     /// Icône composée à partir des quatre premières applications.
     #[default]
@@ -113,7 +124,11 @@ pub struct AppEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
 pub enum Target {
     /// Un fichier : .exe, .lnk, .url, document…
     Path { path: String },
@@ -166,7 +181,10 @@ impl Group {
         let mut copy = self.clone();
         copy.id = new_id();
         if !suffix.is_empty() {
-            copy.name = format!("{} {suffix}", self.name).chars().take(MAX_NAME_LEN).collect();
+            copy.name = format!("{} {suffix}", self.name)
+                .chars()
+                .take(MAX_NAME_LEN)
+                .collect();
         }
         for app in &mut copy.apps {
             app.id = new_id();
@@ -220,7 +238,11 @@ pub fn fallback_name(target: &Target) -> String {
                 Some(0) | None => file,
                 Some(i) => &file[..i],
             };
-            if stem.is_empty() { "Application".into() } else { stem.to_string() }
+            if stem.is_empty() {
+                "Application".into()
+            } else {
+                stem.to_string()
+            }
         }
         Target::AppsFolder { app_id } => {
             // « Microsoft.WindowsCalculator_8wekyb3d8bbwe!App » → « WindowsCalculator »
@@ -247,9 +269,24 @@ mod tests {
 
     #[test]
     fn fallback_name_strips_folder_and_extension() {
-        assert_eq!(fallback_name(&Target::Path { path: r"C:\Apps\Code.exe".into() }), "Code");
-        assert_eq!(fallback_name(&Target::Path { path: "/opt/my.app.lnk".into() }), "my.app");
-        assert_eq!(fallback_name(&Target::Path { path: r"C:\.hidden".into() }), ".hidden");
+        assert_eq!(
+            fallback_name(&Target::Path {
+                path: r"C:\Apps\Code.exe".into()
+            }),
+            "Code"
+        );
+        assert_eq!(
+            fallback_name(&Target::Path {
+                path: "/opt/my.app.lnk".into()
+            }),
+            "my.app"
+        );
+        assert_eq!(
+            fallback_name(&Target::Path {
+                path: r"C:\.hidden".into()
+            }),
+            ".hidden"
+        );
         assert_eq!(
             fallback_name(&Target::AppsFolder {
                 app_id: "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App".into()
@@ -315,7 +352,10 @@ mod tests {
         assert!(g.labels);
         assert_eq!(g.icon, GroupIcon::Grid);
         assert!(s.settings.close_after_launch);
-        assert_eq!(g.apps[0].target.shell_target(), r"shell:AppsFolder\Calc!App");
+        assert_eq!(
+            g.apps[0].target.shell_target(),
+            r"shell:AppsFolder\Calc!App"
+        );
         let back: Store = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
     }

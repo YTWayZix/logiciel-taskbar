@@ -9,6 +9,7 @@ export interface Api {
   saveGroup(group: Group): Promise<AppState>;
   deleteGroup(id: string): Promise<AppState>;
   duplicateGroup(id: string): Promise<AppState>;
+  refreshIcons(id: string): Promise<AppState>;
   reorderGroups(ids: string[]): Promise<AppState>;
   setSettings(settings: Settings): Promise<AppState>;
   resolvePaths(paths: string[]): Promise<ResolvedApp[]>;
@@ -47,6 +48,7 @@ function tauriApi(): Api {
     saveGroup: (group) => call("save_group", { group }),
     deleteGroup: (id) => call("delete_group", { id }),
     duplicateGroup: (id) => call("duplicate_group", { id }),
+    refreshIcons: (id) => call("refresh_icons", { id }),
     reorderGroups: (ids) => call("reorder_groups", { ids }),
     setSettings: (settings) => call("set_settings", { settings }),
     resolvePaths: (paths) => call("resolve_paths", { paths }),

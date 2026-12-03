@@ -45,6 +45,30 @@ pub async fn save_group(app: AppHandle, group: Group) -> Res<StateDto> {
     .await
 }
 
+/// Réextrait les icônes d'un groupe. Les apps toujours sans icône sont nommées dans le
+/// bandeau d'avertissement, avec le chemin du journal qui détaille pourquoi.
+#[tauri::command]
+pub async fn refresh_icons(app: AppHandle, id: String) -> Res<StateDto> {
+    blocking(app, move |state| {
+        let group = state
+            .snapshot()
+            .group(&id)
+            .cloned()
+            .ok_or("Ce groupe n'existe plus.")?;
+        let warning = match state.refresh_icons(&group) {
+            Ok(missing) if missing.is_empty() => None,
+            Ok(missing) => Some(format!(
+                "Icône introuvable pour : {}. Détails dans {}",
+                missing.join(", "),
+                state.paths.log.display()
+            )),
+            Err(e) => Some(e),
+        };
+        Ok(state.dto(warning))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn delete_group(app: AppHandle, id: String) -> Res<StateDto> {
     blocking(app, move |state| {
@@ -67,7 +91,12 @@ pub async fn duplicate_group(app: AppHandle, id: String) -> Res<StateDto> {
         for (old, new) in source.apps.iter().zip(&copy.apps) {
             let _ = std::fs::copy(state.paths.app_icon(&old.id), state.paths.app_icon(&new.id));
         }
-        let index = s.groups.iter().position(|g| g.id == id).map(|i| i + 1).unwrap_or(s.groups.len());
+        let index = s
+            .groups
+            .iter()
+            .position(|g| g.id == id)
+            .map(|i| i + 1)
+            .unwrap_or(s.groups.len());
         s.groups.insert(index, copy.clone());
         state.persist(&s)?;
         let warning = state.sync_group_files(&copy, None).err();
@@ -85,7 +114,11 @@ pub fn reorder_groups(state: State<'_, AppState>, ids: Vec<String>) -> Res<State
 }
 
 #[tauri::command]
-pub fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Res<StateDto> {
+pub fn set_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Res<StateDto> {
     let mut s = state.snapshot();
     s.settings = settings;
     state.persist(&s)?;
@@ -122,12 +155,19 @@ pub async fn list_start_apps(app: AppHandle) -> Res<Vec<StartApp>> {
 }
 
 #[tauri::command]
-pub async fn launch_app(app: AppHandle, group_id: String, app_id: String, from_popup: bool) -> Res<()> {
+pub async fn launch_app(
+    app: AppHandle,
+    group_id: String,
+    app_id: String,
+    from_popup: bool,
+) -> Res<()> {
     let handle = app.clone();
     blocking(app, move |state| {
         let s = state.snapshot();
         let group = s.group(&group_id).ok_or("Ce groupe n'existe plus.")?;
-        let entry = group.app(&app_id).ok_or("Cette application n'est plus dans le groupe.")?;
+        let entry = group
+            .app(&app_id)
+            .ok_or("Cette application n'est plus dans le groupe.")?;
         platform::launch(&entry.target, &entry.args, entry.admin)?;
         if from_popup && s.settings.close_after_launch {
             popup::hide(&handle);
@@ -151,7 +191,11 @@ pub async fn launch_all(app: AppHandle, group_id: String) -> Res<()> {
             .filter_map(|a| platform::launch(&a.target, &a.args, a.admin).err())
             .collect();
         popup::hide(&handle);
-        if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n"))
+        }
     })
     .await
 }
@@ -173,10 +217,19 @@ pub async fn pin_group(app: AppHandle, group_id: String) -> Res<String> {
 }
 
 #[tauri::command]
-pub fn export_groups(state: State<'_, AppState>, path: String, ids: Option<Vec<String>>) -> Res<usize> {
+pub fn export_groups(
+    state: State<'_, AppState>,
+    path: String,
+    ids: Option<Vec<String>>,
+) -> Res<usize> {
     let s = state.snapshot();
     let groups: Vec<Group> = match ids {
-        Some(ids) => s.groups.iter().filter(|g| ids.contains(&g.id)).cloned().collect(),
+        Some(ids) => s
+            .groups
+            .iter()
+            .filter(|g| ids.contains(&g.id))
+            .cloned()
+            .collect(),
         None => s.groups.clone(),
     };
     store::export(&PathBuf::from(path), &groups)?;
@@ -191,7 +244,10 @@ pub async fn import_groups(app: AppHandle, path: String) -> Res<StateDto> {
         let mut s = state.snapshot();
         s.groups.extend(imported.iter().cloned());
         state.persist(&s)?;
-        let warnings: Vec<String> = imported.iter().filter_map(|g| state.sync_group_files(g, None).err()).collect();
+        let warnings: Vec<String> = imported
+            .iter()
+            .filter_map(|g| state.sync_group_files(g, None).err())
+            .collect();
         let warning = if count == 0 {
             Some("Le fichier ne contenait aucun groupe.".into())
         } else {
@@ -210,7 +266,11 @@ pub fn get_autostart(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Res<bool> {
     let manager = app.autolaunch();
-    let result = if enabled { manager.enable() } else { manager.disable() };
+    let result = if enabled {
+        manager.enable()
+    } else {
+        manager.disable()
+    };
     result.map_err(|e| format!("Réglage du démarrage impossible : {e}"))?;
     Ok(manager.is_enabled().unwrap_or(enabled))
 }

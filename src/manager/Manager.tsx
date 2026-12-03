@@ -227,6 +227,16 @@ export function Manager() {
     if (copy) void select(copy.id, s);
   };
 
+  const onRefreshIcons = async () => {
+    if (!draft) return;
+    await flush();
+    const s = await run(api.refreshIcons(draft.id));
+    if (!s) return;
+    setFreshIcons({});
+    report(s);
+    if (!s.warning) toast("info", "Icônes actualisées.");
+  };
+
   const onPin = async () => {
     if (!draft) return;
     await flush();
@@ -289,6 +299,7 @@ export function Manager() {
             onPin={() => void onPin()}
             onLaunchAll={() => void flush().then(() => run(api.launchAll(draft.id)))}
             onDuplicate={() => void onDuplicate()}
+            onRefreshIcons={() => void onRefreshIcons()}
             onDelete={() => setConfirmDelete(true)}
           />
         ) : (

@@ -9,25 +9,33 @@ use std::path::Path;
 use std::process::Command;
 
 use image::RgbaImage;
-use windows::Win32::Foundation::{ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, SIZE};
-use windows::Win32::Graphics::Gdi::{
-    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC, DeleteObject,
-    GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
+use windows::UI::ViewManagement::{UIColorType, UISettings};
+use windows::Win32::Foundation::{
+    ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, SIZE,
 };
-use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+    DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
+};
+use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_Link_TargetParsingPath};
+use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile,
+    CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+    CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
 };
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItemImageFactory, IShellLinkW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHCreateItemFromParsingName,
-    SHELLEXECUTEINFOW, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SetCurrentProcessExplicitAppUserModelID, ShellExecuteExW,
-    ShellLink,
+    IShellItem, IShellItem2, IShellItemImageFactory, IShellLinkW, KF_FLAG_DONT_VERIFY,
+    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHCreateItemFromParsingName, SHDefExtractIconW,
+    SHELLEXECUTEINFOW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW,
+    SHGetKnownFolderPath, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH,
+    SetCurrentProcessExplicitAppUserModelID, ShellExecuteExW, ShellLink,
 };
-use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use windows::UI::ViewManagement::{UIColorType, UISettings};
-use windows::core::{HSTRING, Interface, PCWSTR, w};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon, GetIconInfo, HICON, ICONINFO, PrivateExtractIconsW, SW_SHOWNORMAL,
+};
+use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
 
 use super::{APP_AUMID, StartApp};
 use crate::grid_icon;
@@ -68,9 +76,9 @@ pub fn launch(target: &Target, args: &str, admin: bool) -> Result<(), String> {
     // Dossier de travail = celui de l'exécutable, comme un double-clic dans l'Explorateur.
     // Pas pour un .lnk : il porte son propre dossier de travail.
     let dir = match target {
-        Target::Path { path } if path.to_ascii_lowercase().ends_with(".exe") => {
-            Path::new(path).parent().map(|p| HSTRING::from(p.as_os_str()))
-        }
+        Target::Path { path } if path.to_ascii_lowercase().ends_with(".exe") => Path::new(path)
+            .parent()
+            .map(|p| HSTRING::from(p.as_os_str())),
         _ => None,
     };
     let mut info = SHELLEXECUTEINFOW {
@@ -78,8 +86,15 @@ pub fn launch(target: &Target, args: &str, admin: bool) -> Result<(), String> {
         fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
         lpVerb: if admin { w!("runas") } else { PCWSTR::null() },
         lpFile: PCWSTR(file.as_ptr()),
-        lpParameters: if args.trim().is_empty() { PCWSTR::null() } else { PCWSTR(params.as_ptr()) },
-        lpDirectory: dir.as_ref().map(|d| PCWSTR(d.as_ptr())).unwrap_or(PCWSTR::null()),
+        lpParameters: if args.trim().is_empty() {
+            PCWSTR::null()
+        } else {
+            PCWSTR(params.as_ptr())
+        },
+        lpDirectory: dir
+            .as_ref()
+            .map(|d| PCWSTR(d.as_ptr()))
+            .unwrap_or(PCWSTR::null()),
         nShow: SW_SHOWNORMAL.0,
         ..Default::default()
     };
@@ -87,39 +102,294 @@ pub fn launch(target: &Target, args: &str, admin: bool) -> Result<(), String> {
         let code = e.code();
         if code == ERROR_CANCELLED.to_hresult() {
             "Lancement annulé.".to_string()
-        } else if code == ERROR_FILE_NOT_FOUND.to_hresult() || code == ERROR_PATH_NOT_FOUND.to_hresult() {
+        } else if code == ERROR_FILE_NOT_FOUND.to_hresult()
+            || code == ERROR_PATH_NOT_FOUND.to_hresult()
+        {
             format!("Introuvable : {}", target.shell_target())
         } else {
-            format!("Impossible de lancer {} : {}", target.shell_target(), e.message())
+            format!(
+                "Impossible de lancer {} : {}",
+                target.shell_target(),
+                e.message()
+            )
         }
     })
 }
 
 /// Icône d'un fichier ou d'une application du menu Démarrer, en RGBA.
+///
+/// Plusieurs méthodes, essayées dans l'ordre jusqu'à la première qui rend une image non
+/// vide : la fabrique d'images du Shell (ce que montre l'Explorateur) ; puis les vrais
+/// fichiers d'icône derrière la cible — emplacement d'icône d'un `.lnk`, `IconFile` d'un
+/// `.url` (Steam, Epic…), exécutable derrière une entrée du menu Démarrer — lus
+/// directement ; enfin `SHGetFileInfo`. Un lanceur de jeu (FiveM, Roblox) qui échappe à
+/// la première méthode est presque toujours rattrapé par la deuxième.
+/// Échec : l'erreur détaille chaque tentative (écrite dans `tiroir.log` par l'appelant).
 pub fn extract_icon(target: &Target, size: u32) -> Result<RgbaImage, String> {
     let _com = Com::init();
     let name = target.shell_target();
-    let fail = |e: windows::core::Error| format!("Icône introuvable pour {name} : {}", e.message());
+    let mut errors: Vec<String> = Vec::new();
+    macro_rules! attempt {
+        ($label:expr, $result:expr) => {
+            match $result.and_then(non_blank) {
+                Ok(img) => return Ok(img),
+                Err(e) => errors.push(format!("{} : {e}", $label)),
+            }
+        };
+    }
+
+    attempt!("Shell", shell_image(&name, size));
+    for (file, index) in icon_locations(target) {
+        attempt!(
+            format!("{file},{index}"),
+            extract_from_file(&file, index, size)
+        );
+    }
+    if let Target::Path { path } = target {
+        attempt!("SHGetFileInfo", file_info_icon(path));
+    }
+    Err(format!(
+        "Icône introuvable pour {name} — {}",
+        errors.join(" ; ")
+    ))
+}
+
+fn non_blank(img: RgbaImage) -> Result<RgbaImage, String> {
+    if grid_icon::is_blank(&img) {
+        Err("image vide".into())
+    } else {
+        Ok(img)
+    }
+}
+
+fn win_err(e: windows::core::Error) -> String {
+    let msg = e.message();
+    if msg.is_empty() {
+        format!("{:?}", e.code())
+    } else {
+        msg.to_string()
+    }
+}
+
+/// Ce que montre l'Explorateur pour un chemin ou un `shell:AppsFolder\…`.
+fn shell_image(name: &str, size: u32) -> Result<RgbaImage, String> {
     unsafe {
-        let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(name.as_str()), None).map_err(fail)?;
-        let factory: IShellItemImageFactory = item.cast().map_err(fail)?;
+        let item: IShellItem =
+            SHCreateItemFromParsingName(&HSTRING::from(name), None).map_err(win_err)?;
+        let factory: IShellItemImageFactory = item.cast().map_err(win_err)?;
         let side = size as i32;
+        // Certaines entrées refusent « icône seule » ; on retente sans.
         let hbmp = factory
-            .GetImage(SIZE { cx: side, cy: side }, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK)
-            .map_err(fail)?;
-        let result = hbitmap_to_rgba(hbmp);
+            .GetImage(
+                SIZE { cx: side, cy: side },
+                SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK,
+            )
+            .or_else(|_| factory.GetImage(SIZE { cx: side, cy: side }, SIIGBF_BIGGERSIZEOK))
+            .map_err(win_err)?;
+        let result = read_bitmap(hbmp).and_then(|(w, h, buf)| {
+            grid_icon::from_bgra_premultiplied(w, h, buf).ok_or_else(|| "illisible".into())
+        });
         let _ = DeleteObject(HGDIOBJ(hbmp.0));
         result
     }
 }
 
-unsafe fn hbitmap_to_rgba(hbmp: HBITMAP) -> Result<RgbaImage, String> {
+/// Fichiers susceptibles de porter l'icône d'une cible, du plus précis au plus général.
+fn icon_locations(target: &Target) -> Vec<(String, i32)> {
+    let mut out = Vec::new();
+    match target {
+        Target::Path { path } => path_icon_locations(path, &mut out),
+        Target::AppsFolder { app_id } => {
+            let mut files = Vec::new();
+            if let Some(p) = apps_folder_target(app_id) {
+                files.push(p);
+            }
+            if let Some((guid, rest)) = super::split_known_folder(app_id)
+                && let Some(base) = known_folder(guid)
+            {
+                files.push(format!(r"{}\{rest}", base.trim_end_matches('\\')));
+            }
+            if super::looks_like_path(app_id) {
+                files.push(app_id.clone());
+            }
+            for f in files {
+                path_icon_locations(&f, &mut out);
+            }
+        }
+    }
+    out.dedup();
+    out
+}
+
+fn path_icon_locations(path: &str, out: &mut Vec<(String, i32)>) {
+    let expand = |s: &str| super::expand_env(s, |n| std::env::var(n).ok());
+    let path = expand(path);
+    let lower = path.to_ascii_lowercase();
+    if lower.ends_with(".lnk") {
+        if let Some((icon, index, target)) = read_lnk(&path) {
+            if !icon.is_empty() {
+                out.push((expand(&icon), index));
+            }
+            if !target.is_empty() {
+                out.push((expand(&target), 0));
+            }
+        }
+    } else if lower.ends_with(".url") {
+        if let Ok(bytes) = std::fs::read(&path)
+            && let Some((icon, index)) = super::parse_url_icon(&String::from_utf8_lossy(&bytes))
+        {
+            out.push((expand(&icon), index));
+        }
+    } else {
+        out.push((path, 0));
+    }
+}
+
+/// Emplacement d'icône et cible d'un raccourci `.lnk`.
+fn read_lnk(path: &str) -> Option<(String, i32, String)> {
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = link.cast().ok()?;
+        file.Load(&HSTRING::from(path), STGM_READ).ok()?;
+        let mut icon = [0u16; 1024];
+        let mut index = 0;
+        let _ = link.GetIconLocation(&mut icon, &mut index);
+        let mut target = [0u16; 1024];
+        let _ = link.GetPath(&mut target, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32);
+        Some((wide_to_string(&icon), index, wide_to_string(&target)))
+    }
+}
+
+/// Exécutable ou raccourci réel derrière une entrée du menu Démarrer (applications
+/// classiques seulement ; une app du Store n'en a pas).
+fn apps_folder_target(app_id: &str) -> Option<String> {
+    unsafe {
+        let name = HSTRING::from(format!(r"shell:AppsFolder\{app_id}"));
+        let item: IShellItem2 = SHCreateItemFromParsingName(&name, None).ok()?;
+        let p = item.GetString(&PKEY_Link_TargetParsingPath).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.0 as *const c_void));
+        s.filter(|s| !s.is_empty())
+    }
+}
+
+fn known_folder(guid: &str) -> Option<String> {
+    let id = GUID::try_from(guid).ok()?;
+    unsafe {
+        let p = SHGetKnownFolderPath(&id, KF_FLAG_DONT_VERIFY, None).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.0 as *const c_void));
+        s
+    }
+}
+
+/// Lit une icône dans un fichier : image (`.ico`, `.png`) ou ressource d'un exécutable /
+/// d'une DLL (index positif = rang, négatif = identifiant de ressource).
+fn extract_from_file(file: &str, index: i32, size: u32) -> Result<RgbaImage, String> {
+    if !Path::new(file).exists() {
+        return Err("fichier absent".into());
+    }
+    let lower = file.to_ascii_lowercase();
+    if lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".bmp") {
+        return grid_icon::load(Path::new(file));
+    }
+    if lower.ends_with(".ico") {
+        // `image` ne lit que la plus grande image d'un .ico ; en cas d'échec, Windows.
+        if let Ok(img) = grid_icon::load(Path::new(file)) {
+            return Ok(img);
+        }
+    }
+    let wide = HSTRING::from(file);
+    unsafe {
+        let mut hicon = HICON::default();
+        let packed = (size & 0xFFFF) | ((16u32) << 16);
+        let hr = SHDefExtractIconW(&wide, index, 0, Some(&mut hicon), None, packed);
+        if hr.is_err() || hicon.is_invalid() {
+            let mut buf = [0u16; 260];
+            let units: Vec<u16> = file.encode_utf16().take(259).collect();
+            buf[..units.len()].copy_from_slice(&units);
+            let mut icons = [HICON::default()];
+            let n = PrivateExtractIconsW(
+                &buf,
+                index,
+                size as i32,
+                size as i32,
+                Some(&mut icons),
+                None,
+                0,
+            );
+            if n == 0 || n == u32::MAX || icons[0].is_invalid() {
+                return shell_image(file, size)
+                    .map_err(|e| format!("aucune icône à l'index {index} ({e})"));
+            }
+            hicon = icons[0];
+        }
+        let result = hicon_to_rgba(hicon);
+        let _ = DestroyIcon(hicon);
+        result
+    }
+}
+
+/// Dernier recours : l'icône système d'un fichier (32 px).
+fn file_info_icon(path: &str) -> Result<RgbaImage, String> {
+    unsafe {
+        let mut info = SHFILEINFOW::default();
+        let ok = SHGetFileInfoW(
+            &HSTRING::from(path),
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            Some(&mut info),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        );
+        if ok == 0 || info.hIcon.is_invalid() {
+            return Err("aucune icône".into());
+        }
+        let result = hicon_to_rgba(info.hIcon);
+        let _ = DestroyIcon(info.hIcon);
+        result
+    }
+}
+
+unsafe fn hicon_to_rgba(hicon: HICON) -> Result<RgbaImage, String> {
+    let mut info = ICONINFO::default();
+    unsafe { GetIconInfo(hicon, &mut info) }.map_err(win_err)?;
+    let color = if info.hbmColor.is_invalid() {
+        Err("icône monochrome".to_string())
+    } else {
+        unsafe { read_bitmap(info.hbmColor) }
+    };
+    let mask = if info.hbmMask.is_invalid() {
+        None
+    } else {
+        unsafe { read_bitmap(info.hbmMask) }.ok()
+    };
+    unsafe {
+        if !info.hbmColor.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+        }
+        if !info.hbmMask.is_invalid() {
+            let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+        }
+    }
+    let (w, h, buf) = color?;
+    let mask = mask
+        .filter(|(mw, mh, _)| (*mw, *mh) == (w, h))
+        .map(|(_, _, m)| m);
+    grid_icon::from_bgra_with_mask(w, h, buf, mask).ok_or_else(|| "illisible".into())
+}
+
+/// Pixels d'un bitmap GDI en BGRA 32 bits, lignes de haut en bas.
+unsafe fn read_bitmap(hbmp: HBITMAP) -> Result<(u32, u32, Vec<u8>), String> {
     let mut bm = BITMAP::default();
     let read = unsafe {
-        GetObjectW(HGDIOBJ(hbmp.0), size_of::<BITMAP>() as i32, Some(&mut bm as *mut BITMAP as *mut c_void))
+        GetObjectW(
+            HGDIOBJ(hbmp.0),
+            size_of::<BITMAP>() as i32,
+            Some(&mut bm as *mut BITMAP as *mut c_void),
+        )
     };
     if read == 0 || bm.bmWidth <= 0 || bm.bmHeight == 0 {
-        return Err("Icône vide.".into());
+        return Err("bitmap vide".into());
     }
     let (w, h) = (bm.bmWidth, bm.bmHeight.abs());
     let mut info = BITMAPINFO {
@@ -137,15 +407,27 @@ unsafe fn hbitmap_to_rgba(hbmp: HBITMAP) -> Result<RgbaImage, String> {
     let mut buf = vec![0u8; (w * h * 4) as usize];
     let lines = unsafe {
         let dc = CreateCompatibleDC(None);
-        let lines =
-            GetDIBits(dc, hbmp, 0, h as u32, Some(buf.as_mut_ptr() as *mut c_void), &mut info, DIB_RGB_COLORS);
+        let lines = GetDIBits(
+            dc,
+            hbmp,
+            0,
+            h as u32,
+            Some(buf.as_mut_ptr() as *mut c_void),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
         let _ = DeleteDC(dc);
         lines
     };
     if lines == 0 {
-        return Err("Lecture de l'icône impossible.".into());
+        return Err("lecture du bitmap impossible".into());
     }
-    grid_icon::from_bgra_premultiplied(w as u32, h as u32, buf).ok_or_else(|| "Icône illisible.".into())
+    Ok((w as u32, h as u32, buf))
+}
+
+fn wide_to_string(buf: &[u16]) -> String {
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..end])
 }
 
 pub fn create_shortcut(
@@ -157,27 +439,37 @@ pub fn create_shortcut(
     description: &str,
 ) -> Result<(), String> {
     let _com = Com::init();
-    let fail = |e: windows::core::Error| format!("Création du raccourci impossible : {}", e.message());
+    let fail =
+        |e: windows::core::Error| format!("Création du raccourci impossible : {}", e.message());
     if let Some(dir) = lnk.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("Création de {} impossible : {e}", dir.display()))?;
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("Création de {} impossible : {e}", dir.display()))?;
     }
     unsafe {
-        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
-        link.SetPath(&HSTRING::from(exe.as_os_str())).map_err(fail)?;
+        let link: IShellLinkW =
+            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
+        link.SetPath(&HSTRING::from(exe.as_os_str()))
+            .map_err(fail)?;
         link.SetArguments(&HSTRING::from(args)).map_err(fail)?;
         if let Some(dir) = exe.parent() {
-            link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str())).map_err(fail)?;
+            link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))
+                .map_err(fail)?;
         }
-        link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0).map_err(fail)?;
-        link.SetDescription(&HSTRING::from(description)).map_err(fail)?;
+        link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0)
+            .map_err(fail)?;
+        link.SetDescription(&HSTRING::from(description))
+            .map_err(fail)?;
 
         let store: IPropertyStore = link.cast().map_err(fail)?;
         let value = PROPVARIANT::from(aumid);
-        store.SetValue(&PKEY_AppUserModel_ID, &value).map_err(fail)?;
+        store
+            .SetValue(&PKEY_AppUserModel_ID, &value)
+            .map_err(fail)?;
         store.Commit().map_err(fail)?;
 
         let file: IPersistFile = link.cast().map_err(fail)?;
-        file.Save(&HSTRING::from(lnk.as_os_str()), true).map_err(fail)?;
+        file.Save(&HSTRING::from(lnk.as_os_str()), true)
+            .map_err(fail)?;
     }
     Ok(())
 }
@@ -188,13 +480,23 @@ pub fn start_apps() -> Result<Vec<StartApp>, String> {
     let script = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
                   Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress";
     let out = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("Liste des applications indisponible : {e}"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("Liste des applications indisponible : {}", err.trim()));
+        return Err(format!(
+            "Liste des applications indisponible : {}",
+            err.trim()
+        ));
     }
     let text = String::from_utf8_lossy(&out.stdout);
     super::parse_start_apps(text.trim_start_matches('\u{feff}'))
@@ -218,14 +520,15 @@ pub fn reveal_in_explorer(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::System::Com::STGM_READ;
 
     fn read_shortcut(path: &Path) -> (String, String) {
         let _com = Com::init();
         unsafe {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
             let file: IPersistFile = link.cast().unwrap();
-            file.Load(&HSTRING::from(path.as_os_str()), STGM_READ).unwrap();
+            file.Load(&HSTRING::from(path.as_os_str()), STGM_READ)
+                .unwrap();
             let mut args = [0u16; 256];
             link.GetArguments(&mut args).unwrap();
             let end = args.iter().position(|&c| c == 0).unwrap_or(args.len());
@@ -247,7 +550,15 @@ mod tests {
         let exe = std::env::current_exe().unwrap();
         let ico = dir.path().join("g.ico");
         std::fs::write(&ico, grid_icon::to_ico(&RgbaImage::new(16, 16)).unwrap()).unwrap();
-        create_shortcut(&lnk, &exe, "--open abc", &ico, "CenterCloud.Tiroir.abc", "Test").unwrap();
+        create_shortcut(
+            &lnk,
+            &exe,
+            "--open abc",
+            &ico,
+            "CenterCloud.Tiroir.abc",
+            "Test",
+        )
+        .unwrap();
         let (args, aumid) = read_shortcut(&lnk);
         assert_eq!(args, "--open abc");
         assert_eq!(aumid, "CenterCloud.Tiroir.abc");
@@ -255,15 +566,146 @@ mod tests {
 
     #[test]
     fn extracts_notepad_icon() {
-        let img = extract_icon(&Target::Path { path: system32("notepad.exe") }, 64).unwrap();
+        let img = extract_icon(
+            &Target::Path {
+                path: system32("notepad.exe"),
+            },
+            64,
+        )
+        .unwrap();
         assert!(img.width() >= 32);
-        assert!(img.pixels().any(|p| p[3] > 0), "l'icône ne doit pas être entièrement transparente");
+        assert!(
+            img.pixels().any(|p| p[3] > 0),
+            "l'icône ne doit pas être entièrement transparente"
+        );
+    }
+
+    #[test]
+    fn extracts_from_resource_index_and_files() {
+        // Index positif et identifiant de ressource négatif dans une DLL système.
+        let shell32 = system32("shell32.dll");
+        assert!(!grid_icon::is_blank(
+            &extract_from_file(&shell32, 3, 64).unwrap()
+        ));
+        assert!(!grid_icon::is_blank(
+            &extract_from_file(&shell32, -16769, 64).unwrap()
+        ));
+        assert!(!grid_icon::is_blank(
+            &extract_from_file(&system32("notepad.exe"), 0, 64).unwrap()
+        ));
+        assert!(extract_from_file(r"C:\nexiste\pas.exe", 0, 64).is_err());
+    }
+
+    #[test]
+    fn falls_back_to_lnk_icon_location() {
+        // Raccourci vers une cible disparue, icône dans shell32 via une variable : la
+        // fabrique du Shell ne peut rien en tirer, l'emplacement d'icône si.
+        let dir = tempfile::tempdir().unwrap();
+        let lnk = dir.path().join("Jeu.lnk");
+        let _com = Com::init();
+        unsafe {
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            link.SetPath(&HSTRING::from(r"C:\nexiste\jeu.exe")).unwrap();
+            link.SetIconLocation(&HSTRING::from(r"%SystemRoot%\System32\shell32.dll"), 3)
+                .unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Save(&HSTRING::from(lnk.as_os_str()), true).unwrap();
+        }
+        let locations = icon_locations(&Target::Path {
+            path: lnk.display().to_string(),
+        });
+        assert!(
+            locations
+                .iter()
+                .any(|(f, i)| f.to_ascii_lowercase().ends_with(r"system32\shell32.dll") && *i == 3),
+            "{locations:?}"
+        );
+        let img = extract_icon(
+            &Target::Path {
+                path: lnk.display().to_string(),
+            },
+            64,
+        )
+        .unwrap();
+        assert!(!grid_icon::is_blank(&img));
+    }
+
+    #[test]
+    fn falls_back_to_url_icon_file() {
+        // Comme un raccourci Steam : protocole sans application, icône déclarée.
+        let dir = tempfile::tempdir().unwrap();
+        let url = dir.path().join("Jeu.url");
+        let body = format!(
+            "[InternetShortcut]\r\nURL=tiroir-test://jeu\r\nIconIndex=0\r\nIconFile={}\r\n",
+            system32("notepad.exe")
+        );
+        std::fs::write(&url, body).unwrap();
+        let img = extract_icon(
+            &Target::Path {
+                path: url.display().to_string(),
+            },
+            64,
+        )
+        .unwrap();
+        assert!(!grid_icon::is_blank(&img));
+    }
+
+    /// Diagnostic : extrait l'icône de TOUTES les applications du menu Démarrer de la
+    /// machine et affiche les échecs. Au moins 90 % doivent réussir.
+    #[test]
+    fn extracts_start_app_icons() {
+        let Ok(apps) = start_apps() else { return };
+        if apps.is_empty() {
+            return;
+        }
+        let failures: Vec<String> = apps
+            .iter()
+            .filter_map(|a| {
+                extract_icon(
+                    &Target::AppsFolder {
+                        app_id: a.app_id.clone(),
+                    },
+                    64,
+                )
+                .err()
+                .map(|e| format!("{} [{}] {e}", a.name, a.app_id))
+            })
+            .collect();
+        for f in &failures {
+            println!("ÉCHEC {f}");
+        }
+        println!(
+            "{} / {} icônes extraites",
+            apps.len() - failures.len(),
+            apps.len()
+        );
+        assert!(
+            failures.len() * 10 <= apps.len(),
+            "{} échecs sur {}",
+            failures.len(),
+            apps.len()
+        );
     }
 
     #[test]
     fn launches_and_reports_missing_files() {
-        launch(&Target::Path { path: system32("cmd.exe") }, "/c exit 0", false).unwrap();
-        let err = launch(&Target::Path { path: r"C:\nexiste\pas.exe".into() }, "", false).unwrap_err();
+        launch(
+            &Target::Path {
+                path: system32("cmd.exe"),
+            },
+            "/c exit 0",
+            false,
+        )
+        .unwrap();
+        let err = launch(
+            &Target::Path {
+                path: r"C:\nexiste\pas.exe".into(),
+            },
+            "",
+            false,
+        )
+        .unwrap_err();
         assert!(err.starts_with("Introuvable"), "{err}");
     }
 

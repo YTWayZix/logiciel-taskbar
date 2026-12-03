@@ -16,7 +16,11 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
 {
-    let args: Vec<String> = args.into_iter().skip(1).map(|a| a.as_ref().to_string()).collect();
+    let args: Vec<String> = args
+        .into_iter()
+        .skip(1)
+        .map(|a| a.as_ref().to_string())
+        .collect();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -55,8 +59,14 @@ mod tests {
     #[test]
     fn parses_modes() {
         assert_eq!(parse(["tiroir.exe"]), Launch::Manager);
-        assert_eq!(parse(["tiroir.exe", "--open", "abc123"]), Launch::Open("abc123".into()));
-        assert_eq!(parse(["tiroir.exe", "--open=abc-1"]), Launch::Open("abc-1".into()));
+        assert_eq!(
+            parse(["tiroir.exe", "--open", "abc123"]),
+            Launch::Open("abc123".into())
+        );
+        assert_eq!(
+            parse(["tiroir.exe", "--open=abc-1"]),
+            Launch::Open("abc-1".into())
+        );
         assert_eq!(parse(["tiroir.exe", "--tray"]), Launch::Tray);
         assert_eq!(parse(["tiroir.exe", "--autostart", "--tray"]), Launch::Tray);
     }

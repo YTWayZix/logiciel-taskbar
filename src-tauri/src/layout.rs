@@ -60,9 +60,16 @@ pub enum Edge {
 /// Taille logique de la popup d'un groupe.
 pub fn popup_size(group: &Group) -> Size {
     let n = group.apps.len();
-    let header = if group.header == HeaderPosition::Hidden { 0.0 } else { HEADER_H };
+    let header = if group.header == HeaderPosition::Hidden {
+        0.0
+    } else {
+        HEADER_H
+    };
     if n == 0 {
-        return Size { w: EMPTY_W, h: EMPTY_H + header };
+        return Size {
+            w: EMPTY_W,
+            h: EMPTY_H + header,
+        };
     }
     let cols = (group.columns.max(1) as usize).min(n);
     let rows = n.div_ceil(cols);
@@ -92,7 +99,10 @@ pub fn taskbar_edge(monitor: Rect, work: Rect, cursor: Point) -> Edge {
             (cursor.x - monitor.x, Edge::Left),
             (monitor.right() - cursor.x, Edge::Right),
         ];
-        d.iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|p| p.1).unwrap_or(Edge::Bottom)
+        d.iter()
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|p| p.1)
+            .unwrap_or(Edge::Bottom)
     }
 }
 
@@ -122,7 +132,10 @@ pub fn popup_position(monitor: Rect, work: Rect, cursor: Point, size: Size, scal
             Edge::Right => (work.right() - size.w - margin, cursor.y - size.h / 2.0),
         }
     };
-    Point { x: clamp(x, work.x + margin, work.right() - size.w - margin), y: clamp(y, work.y + margin, work.bottom() - size.h - margin) }
+    Point {
+        x: clamp(x, work.x + margin, work.right() - size.w - margin),
+        y: clamp(y, work.y + margin, work.bottom() - size.h - margin),
+    }
 }
 
 /// Comme `f64::clamp`, mais sans paniquer quand la popup est plus grande que l'écran :
@@ -143,7 +156,9 @@ mod tests {
             g.apps.push(AppEntry {
                 id: new_id(),
                 name: format!("a{i}"),
-                target: Target::Path { path: "x.exe".into() },
+                target: Target::Path {
+                    path: "x.exe".into(),
+                },
                 args: String::new(),
                 admin: false,
             });
@@ -151,8 +166,18 @@ mod tests {
         g
     }
 
-    const MON: Rect = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 };
-    const WORK_BOTTOM: Rect = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1032.0 };
+    const MON: Rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 1920.0,
+        h: 1080.0,
+    };
+    const WORK_BOTTOM: Rect = Rect {
+        x: 0.0,
+        y: 0.0,
+        w: 1920.0,
+        h: 1032.0,
+    };
 
     #[test]
     fn size_follows_columns_and_rows() {
@@ -175,25 +200,93 @@ mod tests {
     #[test]
     fn empty_group_has_room_for_message() {
         let s = popup_size(&group(0, 4));
-        assert_eq!(s, Size { w: EMPTY_W, h: EMPTY_H + HEADER_H });
+        assert_eq!(
+            s,
+            Size {
+                w: EMPTY_W,
+                h: EMPTY_H + HEADER_H
+            }
+        );
     }
 
     #[test]
     fn edge_detection() {
-        let c = Point { x: 500.0, y: 1050.0 };
+        let c = Point {
+            x: 500.0,
+            y: 1050.0,
+        };
         assert_eq!(taskbar_edge(MON, WORK_BOTTOM, c), Edge::Bottom);
-        assert_eq!(taskbar_edge(MON, Rect { y: 48.0, ..WORK_BOTTOM }, c), Edge::Top);
-        assert_eq!(taskbar_edge(MON, Rect { x: 60.0, y: 0.0, w: 1860.0, h: 1080.0 }, c), Edge::Left);
-        assert_eq!(taskbar_edge(MON, Rect { x: 0.0, y: 0.0, w: 1860.0, h: 1080.0 }, c), Edge::Right);
+        assert_eq!(
+            taskbar_edge(
+                MON,
+                Rect {
+                    y: 48.0,
+                    ..WORK_BOTTOM
+                },
+                c
+            ),
+            Edge::Top
+        );
+        assert_eq!(
+            taskbar_edge(
+                MON,
+                Rect {
+                    x: 60.0,
+                    y: 0.0,
+                    w: 1860.0,
+                    h: 1080.0
+                },
+                c
+            ),
+            Edge::Left
+        );
+        assert_eq!(
+            taskbar_edge(
+                MON,
+                Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w: 1860.0,
+                    h: 1080.0
+                },
+                c
+            ),
+            Edge::Right
+        );
         // Barre masquée : bord le plus proche du curseur.
-        assert_eq!(taskbar_edge(MON, MON, Point { x: 1900.0, y: 500.0 }), Edge::Right);
+        assert_eq!(
+            taskbar_edge(
+                MON,
+                MON,
+                Point {
+                    x: 1900.0,
+                    y: 500.0
+                }
+            ),
+            Edge::Right
+        );
     }
 
     #[test]
     fn sits_above_bottom_taskbar_centered_on_cursor() {
         let size = Size { w: 300.0, h: 200.0 };
-        let p = popup_position(MON, WORK_BOTTOM, Point { x: 800.0, y: 1056.0 }, size, 1.0);
-        assert_eq!(p, Point { x: 650.0, y: 1032.0 - 200.0 - MARGIN });
+        let p = popup_position(
+            MON,
+            WORK_BOTTOM,
+            Point {
+                x: 800.0,
+                y: 1056.0,
+            },
+            size,
+            1.0,
+        );
+        assert_eq!(
+            p,
+            Point {
+                x: 650.0,
+                y: 1032.0 - 200.0 - MARGIN
+            }
+        );
     }
 
     #[test]
@@ -212,26 +305,82 @@ mod tests {
 
     #[test]
     fn scale_factor_applies_to_margin() {
-        let mon = Rect { x: 0.0, y: 0.0, w: 3840.0, h: 2160.0 };
-        let work = Rect { x: 0.0, y: 0.0, w: 3840.0, h: 2064.0 };
+        let mon = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 3840.0,
+            h: 2160.0,
+        };
+        let work = Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 3840.0,
+            h: 2064.0,
+        };
         let size = Size { w: 600.0, h: 400.0 };
-        let p = popup_position(mon, work, Point { x: 1000.0, y: 2100.0 }, size, 2.0);
+        let p = popup_position(
+            mon,
+            work,
+            Point {
+                x: 1000.0,
+                y: 2100.0,
+            },
+            size,
+            2.0,
+        );
         assert_eq!(p.y, 2064.0 - 400.0 - MARGIN * 2.0);
     }
 
     #[test]
     fn oversized_popup_does_not_panic() {
-        let size = Size { w: 5000.0, h: 5000.0 };
-        let p = popup_position(MON, WORK_BOTTOM, Point { x: 500.0, y: 1056.0 }, size, 1.0);
-        assert_eq!(p, Point { x: MARGIN, y: MARGIN });
+        let size = Size {
+            w: 5000.0,
+            h: 5000.0,
+        };
+        let p = popup_position(
+            MON,
+            WORK_BOTTOM,
+            Point {
+                x: 500.0,
+                y: 1056.0,
+            },
+            size,
+            1.0,
+        );
+        assert_eq!(
+            p,
+            Point {
+                x: MARGIN,
+                y: MARGIN
+            }
+        );
     }
 
     #[test]
     fn second_monitor_with_offset() {
-        let mon = Rect { x: 1920.0, y: 0.0, w: 1920.0, h: 1080.0 };
-        let work = Rect { x: 1920.0, y: 0.0, w: 1920.0, h: 1032.0 };
+        let mon = Rect {
+            x: 1920.0,
+            y: 0.0,
+            w: 1920.0,
+            h: 1080.0,
+        };
+        let work = Rect {
+            x: 1920.0,
+            y: 0.0,
+            w: 1920.0,
+            h: 1032.0,
+        };
         let size = Size { w: 300.0, h: 200.0 };
-        let p = popup_position(mon, work, Point { x: 1930.0, y: 1050.0 }, size, 1.0);
+        let p = popup_position(
+            mon,
+            work,
+            Point {
+                x: 1930.0,
+                y: 1050.0,
+            },
+            size,
+            1.0,
+        );
         assert_eq!(p.x, 1920.0 + MARGIN);
     }
 }
