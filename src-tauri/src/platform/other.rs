@@ -58,15 +58,3 @@ pub fn work_area_at_cursor() -> Option<Rect> {
 pub fn place_window(_hwnd: isize, _rect: Rect) -> Result<(), String> {
     Err(ONLY_WINDOWS.into())
 }
-
-pub fn http_get(_url: &str) -> Result<String, String> {
-    Err(ONLY_WINDOWS.into())
-}
-
-pub fn download(_url: &str, _dest: &Path) -> Result<(), String> {
-    Err(ONLY_WINDOWS.into())
-}
-
-pub fn file_sha256(_path: &Path) -> Result<String, String> {
-    Err(ONLY_WINDOWS.into())
-}

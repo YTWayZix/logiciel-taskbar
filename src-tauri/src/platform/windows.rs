@@ -577,79 +577,6 @@ pub fn start_apps() -> Result<Vec<StartApp>, String> {
     super::parse_start_apps(text.trim_start_matches('\u{feff}'))
 }
 
-/// Lance un script PowerShell sans fenêtre. Les valeurs venues de l'extérieur (adresse,
-/// chemin) passent par des variables d'environnement, jamais dans le texte du script.
-fn powershell(script: &str, env: &[(&str, &str)], what: &str) -> Result<String, String> {
-    let full = format!(
-        "$ProgressPreference = 'SilentlyContinue'; \
-         [Console]::OutputEncoding = [Text.Encoding]::UTF8; \
-         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; {script}"
-    );
-    let mut cmd = Command::new("powershell.exe");
-    cmd.args([
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        &full,
-    ])
-    .creation_flags(CREATE_NO_WINDOW)
-    // Lancé depuis PowerShell 7, on hériterait de son PSModulePath : Windows PowerShell
-    // 5.1 ne trouverait plus ses propres modules (Get-FileHash, Invoke-WebRequest).
-    // Sans la variable, il reconstruit la sienne.
-    .env_remove("PSModulePath");
-    for (k, v) in env {
-        cmd.env(k, v);
-    }
-    let out = cmd.output().map_err(|e| format!("{what} : {e}"))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        return Err(format!("{what} : {}", err.trim()));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout)
-        .trim_start_matches('\u{feff}')
-        .to_string())
-}
-
-const UA: &str = "@{ 'User-Agent' = 'Tiroir'; 'Accept' = 'application/vnd.github+json' }";
-
-pub fn http_get(url: &str) -> Result<String, String> {
-    let script = format!(
-        "$r = Invoke-WebRequest -UseBasicParsing -Uri $env:TIROIR_URL -Headers {UA}; \
-         if ($r.Content -is [byte[]]) {{ [Text.Encoding]::UTF8.GetString($r.Content) }} \
-         else {{ $r.Content }}"
-    );
-    powershell(
-        &script,
-        &[("TIROIR_URL", url)],
-        "Connexion à GitHub impossible",
-    )
-}
-
-pub fn download(url: &str, dest: &Path) -> Result<(), String> {
-    let script = format!(
-        "Invoke-WebRequest -UseBasicParsing -Uri $env:TIROIR_URL -OutFile $env:TIROIR_OUT -Headers {UA}"
-    );
-    let dest = dest.to_string_lossy();
-    powershell(
-        &script,
-        &[("TIROIR_URL", url), ("TIROIR_OUT", &dest)],
-        "Téléchargement impossible",
-    )
-    .map(|_| ())
-}
-
-pub fn file_sha256(path: &Path) -> Result<String, String> {
-    let path = path.to_string_lossy();
-    powershell(
-        "(Get-FileHash -Algorithm SHA256 -LiteralPath $env:TIROIR_OUT).Hash",
-        &[("TIROIR_OUT", &path)],
-        "Vérification du fichier impossible",
-    )
-    .map(|h| h.trim().to_string())
-}
-
 pub fn accent_color() -> Option<String> {
     let _com = Com::init();
     let settings = UISettings::new().ok()?;
@@ -797,17 +724,6 @@ pub fn place_window(hwnd: isize, rect: Rect) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn hashes_a_file() {
-        let path = std::env::temp_dir().join("tiroir-hash-test.txt");
-        std::fs::write(&path, b"abc").unwrap();
-        assert_eq!(
-            file_sha256(&path).unwrap().to_ascii_lowercase(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-        let _ = std::fs::remove_file(&path);
-    }
 
     #[test]
     fn window_helpers_do_not_fail() {

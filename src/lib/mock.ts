@@ -141,7 +141,7 @@ export function mockApi(): Api {
     checkUpdate: async () =>
       delay(
         location.search.includes("maj")
-          ? { version: "0.2.0", notes: "", page: "https://github.com/", setupUrl: null, sumsUrl: null, canInstall: true }
+          ? { version: "0.2.0", notes: "", page: "https://github.com/", canInstall: true }
           : null,
       ),
     installUpdate: async () => {

@@ -47,7 +47,21 @@
         "displayLanguageSelector": false,
         "installMode": "currentUser"
       },
-      "webviewInstallMode": { "type": "downloadBootstrapper" }
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ5QkJEOEE2MUQyMDY4NzgKUldSNGFDQWRwdGk3U2NBYUhuQkxTK2lIVzZpUjlra3M2MEV6dHFoVTJ2ZjQ0UDhsSDA3aTdKTGIK",
+      "endpoints": [
+        "https://github.com/YTWayZix/logiciel-taskbar/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

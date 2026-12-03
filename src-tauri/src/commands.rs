@@ -370,23 +370,16 @@ pub async fn import_foreign(app: AppHandle, path: String) -> Res<StateDto> {
 
 /// Nouvelle version publiée, ou `None` si Tiroir est à jour.
 #[tauri::command]
-pub async fn check_update() -> Res<Option<crate::update::UpdateInfo>> {
-    tauri::async_runtime::spawn_blocking(crate::update::check)
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn check_update(app: AppHandle) -> Res<Option<crate::update::UpdateInfo>> {
+    crate::update::check(&app).await
 }
 
-/// Installe la nouvelle version (puis quitte), ou ouvre sa page pour la version portable.
+/// Installe la nouvelle version (Tiroir redémarre), ou ouvre sa page pour la version
+/// portable.
 #[tauri::command]
 pub async fn install_update(app: AppHandle) -> Res<()> {
-    let launched = tauri::async_runtime::spawn_blocking(|| {
-        let info = crate::update::check()?.ok_or("Tiroir est déjà à jour.")?;
-        crate::update::install(&info)
-    })
-    .await
-    .map_err(|e| e.to_string())??;
-    if launched {
-        app.exit(0);
+    if crate::update::install(&app).await? {
+        app.restart();
     }
     Ok(())
 }

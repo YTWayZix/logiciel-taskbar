@@ -32,8 +32,8 @@ Une application CenterCloud. Concept inspiré d'[AppGroup](https://github.com/ia
 - Mode session : « Tout lancer » peut ensuite disposer les fenêtres côte à côte ou en
   grille sur l'écran du pointeur.
 - Mises à jour : Tiroir signale une nouvelle version publiée ; « Installer » télécharge
-  l'installateur, vérifie son empreinte SHA-256 et le lance. La version portable ouvre la
-  page de téléchargement.
+  l'installateur, vérifie sa signature (module officiel de Tauri) et l'installe. La
+  version portable ouvre la page de téléchargement.
 
 ## Installer
 Télécharger depuis l'onglet **Actions** (artefact `tiroir-windows`) ou **Releases** :
@@ -75,9 +75,14 @@ Architecture et décisions : [`docs/specs/2026-12-03-tiroir-design.md`](docs/spe
 ## Publier une mise à jour
 1. `npm run set-version -- 0.2.0` (change la version dans les trois fichiers) ;
 2. commit, puis `git tag v0.2.0` et `git push origin v0.2.0` ;
-3. la CI crée un **brouillon** de version avec l'installateur et `SHA256SUMS.txt` ;
+3. la CI crée un **brouillon** de version : installateur signé, sa signature `.sig` et
+   `latest.json` ;
 4. relire le brouillon sur GitHub, écrire les nouveautés, **publier** : c'est à ce moment
    que les Tiroir installés la proposent.
+
+La signature utilise la clé privée gardée par CenterCloud, rangée dans les secrets du dépôt
+(`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`). **Perdre cette clé
+empêche toute mise à jour des Tiroir déjà installés** : en garder une copie de secours.
 
 ## Où sont les données
 `%LOCALAPPDATA%\pro.centercloud.tiroir\` : `groups.json`, cache d'icônes, icônes des

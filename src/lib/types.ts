@@ -85,8 +85,6 @@ export interface UpdateInfo {
   version: string;
   notes: string;
   page: string;
-  setupUrl: string | null;
-  sumsUrl: string | null;
   /** Version installée : l'installateur peut être lancé. Portable : on ouvre la page. */
   canInstall: boolean;
 }
