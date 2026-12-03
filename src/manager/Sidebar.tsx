@@ -47,7 +47,7 @@ export function Sidebar({
         <Logo className="brand-mark" />
         <span className="brand-name">Tiroir</span>
       </div>
-      <button type="button" className="btn btn-subtle btn-new" onClick={onCreate}>
+      <button type="button" className="btn btn-subtle btn-new" data-tour="new-group" onClick={onCreate}>
         <Plus /> Nouveau groupe
       </button>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -71,6 +71,7 @@ export function Sidebar({
         <button
           type="button"
           className="btn btn-subtle btn-icon settings-btn"
+          data-tour="settings"
           title={updateAvailable ? "Réglages · mise à jour disponible" : "Réglages"}
           aria-label={updateAvailable ? "Réglages, mise à jour disponible" : "Réglages"}
           onClick={onSettings}

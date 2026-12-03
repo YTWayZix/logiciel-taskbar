@@ -44,6 +44,9 @@ pub struct Settings {
     /// Cherche une nouvelle version à l'ouverture de la fenêtre de gestion.
     #[serde(default = "yes")]
     pub check_updates: bool,
+    /// Guide pas à pas déjà vu : il ne s'ouvre plus tout seul.
+    #[serde(default)]
+    pub tour_done: bool,
 }
 
 fn yes() -> bool {
@@ -56,6 +59,7 @@ impl Default for Settings {
             theme: Theme::System,
             close_after_launch: true,
             check_updates: true,
+            tour_done: false,
         }
     }
 }

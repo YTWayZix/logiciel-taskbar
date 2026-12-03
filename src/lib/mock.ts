@@ -57,7 +57,7 @@ const START_APPS: StartApp[] = [
 
 export function mockApi(): Api {
   let groups = sample();
-  let settings: Settings = { theme: "system", closeAfterLaunch: true, checkUpdates: true };
+  let settings: Settings = { theme: "system", closeAfterLaunch: true, checkUpdates: true, tourDone: false };
   let autostart = true;
   const icons: Record<string, string> = {};
   for (const g of groups) for (const a of g.apps) icons[a.id] = tile(a.name);

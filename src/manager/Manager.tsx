@@ -9,6 +9,7 @@ import type { AppEntry, AppState, Group, ResolvedApp, Settings, UpdateInfo } fro
 import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog, UrlDialog, GroupPickDialog } from "./dialogs";
 import { GroupEditor, type SaveState } from "./GroupEditor";
 import { Sidebar } from "./Sidebar";
+import { Tour } from "./Tour";
 import "./manager.css";
 
 const SAVE_DELAY = 450;
@@ -34,6 +35,7 @@ export function Manager() {
   const [installing, setInstalling] = useState(false);
   // « Plus tard » masque le bandeau seulement : la mise à jour reste dans les Réglages.
   const [bannerHidden, setBannerHidden] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
 
   // Enregistrement automatique : chaque modification incrémente `version` ; une réponse
   // n'efface l'état « modifié » que si rien n'a bougé pendant l'aller-retour.
@@ -57,6 +59,7 @@ export function Manager() {
       setDraft(s.groups[0] ? structuredClone(s.groups[0]) : null);
       // Vérification discrète : sans réseau, on n'ennuie personne avec une erreur.
       if (s.settings.checkUpdates) api.checkUpdate().then(setUpdate, () => {});
+      if (!s.settings.tourDone) setTourOpen(true);
     }, (e) => toast("error", errorText(e)));
   }, [report, toast]);
 
@@ -277,6 +280,11 @@ export function Manager() {
     if (s) report(s);
   };
 
+  const endTour = async () => {
+    setTourOpen(false);
+    if (!state.settings.tourDone) await onSettings({ ...state.settings, tourDone: true });
+  };
+
   const onExport = async () => {
     const path = await run(api.pickSavePath({ title: "Exporter les groupes", defaultPath: "groupes.tiroir.json" }));
     if (!path) return;
@@ -427,7 +435,12 @@ export function Manager() {
         installing={installing}
         onCheckUpdate={() => void onCheckUpdate()}
         onInstallUpdate={() => void onInstallUpdate()}
+        onStartTour={() => {
+          setSettingsOpen(false);
+          setTourOpen(true);
+        }}
       />
+      {tourOpen && <Tour hasGroup={draft !== null} onCreateGroup={() => void create()} onClose={() => void endTour()} />}
       <ConfirmDialog
         open={confirmDelete}
         title={`Supprimer « ${draft?.name ?? ""} » ?`}

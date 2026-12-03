@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addApps, gridMove, initial, moveItem, newGroup, popupSize, targetKey } from "./group";
 import { displayOrder, filterApps, hotkeyFromEvent, normalizeUrl } from "./group";
+import { placeBubble } from "./tour";
 import type { AppEntry } from "./types";
 
 const entry = (path: string): AppEntry => ({
@@ -117,5 +118,33 @@ describe("hotkeyFromEvent", () => {
   it("ignore les modificateurs seuls et les touches inconnues", () => {
     expect(hotkeyFromEvent(ev("ControlLeft", { ctrlKey: true }))).toBeNull();
     expect(hotkeyFromEvent(ev("Semicolon", { ctrlKey: true }))).toBeNull();
+  });
+});
+
+describe("placeBubble (guide)", () => {
+  const view = { width: 1000, height: 700 };
+  const bubble = { width: 300, height: 150 };
+  it("centre la bulle sans cible", () => {
+    expect(placeBubble(null, bubble, view)).toEqual({ top: 275, left: 350, side: "center" });
+  });
+  it("se pose sous la cible, ramenée dans la fenêtre", () => {
+    const p = placeBubble({ top: 20, left: 900, width: 80, height: 30 }, bubble, view);
+    expect(p.side).toBe("below");
+    expect(p.top).toBe(62);
+    expect(p.left).toBe(1000 - 300 - 12);
+  });
+  it("passe au-dessus quand le bas manque de place", () => {
+    const p = placeBubble({ top: 600, left: 100, width: 100, height: 40 }, bubble, view);
+    expect(p.side).toBe("above");
+    expect(p.top).toBe(600 - 12 - 150);
+  });
+  it("passe à droite d'une cible haute comme l'écran", () => {
+    const p = placeBubble({ top: 0, left: 0, width: 220, height: 700 }, bubble, view);
+    expect(p.side).toBe("right");
+    expect(p.left).toBe(232);
+  });
+  it("tombe en bas, par-dessus, pour une cible plus grande que la fenêtre", () => {
+    const p = placeBubble({ top: 0, left: 0, width: 1000, height: 700 }, bubble, view);
+    expect(p).toEqual({ top: 700 - 150 - 12, left: 350, side: "center" });
   });
 });

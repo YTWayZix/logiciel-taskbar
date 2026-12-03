@@ -318,6 +318,7 @@ export function SettingsDialog({
   installing,
   onCheckUpdate,
   onInstallUpdate,
+  onStartTour,
 }: {
   open: boolean;
   settings: Settings;
@@ -332,6 +333,7 @@ export function SettingsDialog({
   installing: boolean;
   onCheckUpdate: () => void;
   onInstallUpdate: () => void;
+  onStartTour: () => void;
 }) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -415,6 +417,11 @@ export function SettingsDialog({
             </button>
           </div>
         )}
+        <div>
+          <button type="button" className="btn" onClick={onStartTour}>
+            Revoir le guide
+          </button>
+        </div>
         <p className="about">
           Tiroir {version} · CenterCloud{windows ? "" : " · démo navigateur"}
         </p>

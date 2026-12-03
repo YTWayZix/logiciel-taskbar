@@ -51,6 +51,8 @@ export interface Settings {
   theme: Theme;
   closeAfterLaunch: boolean;
   checkUpdates: boolean;
+  /** Guide pas à pas déjà vu (terminé ou passé). */
+  tourDone: boolean;
 }
 
 export interface AppState {

@@ -91,6 +91,7 @@ export function GroupEditor({
         </label>
         <input
           id="group-name"
+          data-tour="group-name"
           ref={nameRef}
           className="name-input"
           value={group.name}
@@ -103,7 +104,7 @@ export function GroupEditor({
           {saveState === "error" && !group.name.trim() ? "Nom requis" : SAVE_LABEL[saveState]}
         </span>
         <div className="editor-actions">
-          <button type="button" className="btn btn-accent" onClick={onPin} disabled={!windows} title={windows ? undefined : "Disponible sous Windows"}>
+          <button type="button" className="btn btn-accent" data-tour="pin" onClick={onPin} disabled={!windows} title={windows ? undefined : "Disponible sous Windows"}>
             <Pin /> Épingler
           </button>
           <button type="button" className="btn" onClick={onLaunchAll} disabled={group.apps.length === 0}>
@@ -119,7 +120,7 @@ export function GroupEditor({
       </header>
 
       <div className="editor-body">
-        <section className="card apps-card" aria-labelledby="apps-title">
+        <section className="card apps-card" data-tour="add-apps" aria-labelledby="apps-title">
           <div className="card-head">
             <h2 className="card-title" id="apps-title">
               Applications <span className="card-count">{group.apps.length || ""}</span>
@@ -176,7 +177,7 @@ export function GroupEditor({
         </section>
 
         <div className="side-stack">
-          <section className="card" aria-labelledby="preview-title">
+          <section className="card" data-tour="preview" aria-labelledby="preview-title">
             <div className="card-head">
               <h2 className="card-title" id="preview-title">
                 Aperçu
@@ -187,7 +188,7 @@ export function GroupEditor({
             </PreviewFit>
           </section>
 
-          <section className="card" aria-labelledby="look-title">
+          <section className="card" data-tour="appearance" aria-labelledby="look-title">
             <div className="card-head">
               <h2 className="card-title" id="look-title">
                 Apparence

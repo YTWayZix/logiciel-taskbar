@@ -34,10 +34,13 @@ Une application CenterCloud. Concept inspiré d'[AppGroup](https://github.com/ia
 - Mises à jour : Tiroir signale une nouvelle version publiée ; « Installer » télécharge
   l'installateur, vérifie sa signature (module officiel de Tauri) et l'installe. La
   version portable ouvre la page de téléchargement.
+- Guide pas à pas au premier lancement : il met en lumière chaque zone (créer un groupe,
+  le nommer, ajouter des apps, apparence, aperçu, épingler, réglages). « Revoir le guide »
+  dans les Réglages le relance.
 
 ## Installer
 Télécharger depuis l'onglet **Actions** (artefact `tiroir-windows`) ou **Releases** :
-- `Tiroir_0.1.0_x64-setup.exe` : installateur, sans droits administrateur ;
+- `Tiroir_<version>_x64-setup.exe` : installateur, sans droits administrateur ;
 - `Tiroir-portable.exe` : un seul fichier, rien à installer (WebView2 requis, présent sur
   Windows 10 à jour et Windows 11).
 
