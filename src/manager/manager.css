@@ -208,6 +208,7 @@
 .card-title {
   flex: 1;
   margin: 0;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
 }

@@ -11,6 +11,15 @@ pub struct StartApp {
     pub app_id: String,
 }
 
+/// Entrée de la liste de raccourcis (clic droit sur le bouton épinglé d'un groupe).
+#[derive(Debug, Clone)]
+pub struct JumpTask {
+    pub title: String,
+    pub args: String,
+    pub icon: std::path::PathBuf,
+    pub icon_index: i32,
+}
+
 /// Identifiant d'application de Tiroir lui-même (fenêtre de gestion).
 pub const APP_AUMID: &str = "CenterCloud.Tiroir";
 

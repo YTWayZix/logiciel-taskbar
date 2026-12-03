@@ -33,8 +33,15 @@ pub fn get_state(state: State<'_, AppState>) -> StateDto {
 #[tauri::command]
 pub async fn save_group(app: AppHandle, group: Group) -> Res<StateDto> {
     blocking(app, move |state| {
-        let group = group.normalized()?;
+        let mut group = group.normalized()?;
         let mut s = state.snapshot();
+        // Le compteur de lancements appartient au serveur : la copie de l'interface peut
+        // dater d'avant le dernier lancement.
+        if let Some(old) = s.group(&group.id) {
+            for app in &mut group.apps {
+                app.launches = old.app(&app.id).map(|a| a.launches).unwrap_or(0);
+            }
+        }
         let previous = s.group(&group.id).map(|g| g.name.clone());
         s.upsert(group.clone());
         state.persist(&s)?;
@@ -149,6 +156,20 @@ pub async fn resolve_start_apps(app: AppHandle, apps: Vec<StartApp>) -> Res<Vec<
     .await
 }
 
+/// Une seule cible quelconque (site web…) avec un nom choisi.
+#[tauri::command]
+pub async fn resolve_target(
+    app: AppHandle,
+    name: Option<String>,
+    target: Target,
+) -> Res<ResolvedApp> {
+    blocking(app, move |state| {
+        let name = name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+        Ok(state.resolve(name, target))
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn list_start_apps(app: AppHandle) -> Res<Vec<StartApp>> {
     blocking(app, |_| platform::start_apps()).await
@@ -168,7 +189,8 @@ pub async fn launch_app(
         let entry = group
             .app(&app_id)
             .ok_or("Cette application n'est plus dans le groupe.")?;
-        platform::launch(&entry.target, &entry.args, entry.admin)?;
+        platform::launch(&entry.target, &entry.args, entry.admin, &entry.work_dir)?;
+        state.count_launch(&group_id, std::slice::from_ref(&app_id));
         if from_popup && s.settings.close_after_launch {
             popup::hide(&handle);
         }
@@ -179,23 +201,32 @@ pub async fn launch_app(
 
 /// Lance toutes les apps du groupe. Une app en échec n'arrête pas les suivantes ; les
 /// erreurs sont regroupées dans un seul message.
+pub fn launch_group(state: &AppState, group_id: &str) -> Res<()> {
+    let s = state.snapshot();
+    let group = s.group(group_id).ok_or("Ce groupe n'existe plus.")?;
+    let mut launched = Vec::new();
+    let mut errors = Vec::new();
+    for a in &group.apps {
+        match platform::launch(&a.target, &a.args, a.admin, &a.work_dir) {
+            Ok(()) => launched.push(a.id.clone()),
+            Err(e) => errors.push(e),
+        }
+    }
+    state.count_launch(group_id, &launched);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
 #[tauri::command]
 pub async fn launch_all(app: AppHandle, group_id: String) -> Res<()> {
     let handle = app.clone();
     blocking(app, move |state| {
-        let s = state.snapshot();
-        let group = s.group(&group_id).ok_or("Ce groupe n'existe plus.")?;
-        let errors: Vec<String> = group
-            .apps
-            .iter()
-            .filter_map(|a| platform::launch(&a.target, &a.args, a.admin).err())
-            .collect();
+        let result = launch_group(state, &group_id);
         popup::hide(&handle);
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(errors.join("\n"))
-        }
+        result
     })
     .await
 }

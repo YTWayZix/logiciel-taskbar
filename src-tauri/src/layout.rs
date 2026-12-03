@@ -4,11 +4,14 @@
 //! `src/popup/popup.css` (`--cell-w`, `--cell-h`, `--cell-h-compact`, `--gap`, `--pad`,
 //! `--header-h`). Sinon la grille déborde ou flotte dans une fenêtre trop grande.
 
-use crate::model::{Group, HeaderPosition};
+use crate::model::{Group, HeaderPosition, Layout};
 
 pub const CELL_W: f64 = 84.0;
 pub const CELL_H: f64 = 84.0;
 pub const CELL_H_COMPACT: f64 = 60.0;
+/// Disposition « liste » : une ligne par app, icône à gauche, nom à droite.
+pub const ROW_W: f64 = 220.0;
+pub const ROW_H: f64 = 44.0;
 pub const GAP: f64 = 4.0;
 pub const PAD: f64 = 12.0;
 pub const HEADER_H: f64 = 36.0;
@@ -73,8 +76,12 @@ pub fn popup_size(group: &Group) -> Size {
     }
     let cols = (group.columns.max(1) as usize).min(n);
     let rows = n.div_ceil(cols);
-    let cell_h = if group.labels { CELL_H } else { CELL_H_COMPACT };
-    let w = PAD * 2.0 + cols as f64 * CELL_W + (cols - 1) as f64 * GAP;
+    let (cell_w, cell_h) = match group.layout {
+        Layout::List => (ROW_W, ROW_H),
+        Layout::Grid if group.labels => (CELL_W, CELL_H),
+        Layout::Grid => (CELL_W, CELL_H_COMPACT),
+    };
+    let w = PAD * 2.0 + cols as f64 * cell_w + (cols - 1) as f64 * GAP;
     let h = PAD * 2.0 + rows as f64 * cell_h + (rows - 1) as f64 * GAP + header;
     // Une seule app sous un titre : assez de largeur pour lire le nom du groupe.
     let min_w = if header > 0.0 { MIN_W_WITH_HEADER } else { 0.0 };
@@ -161,6 +168,8 @@ mod tests {
                 },
                 args: String::new(),
                 admin: false,
+                work_dir: String::new(),
+                launches: 0,
             });
         }
         g
@@ -187,6 +196,15 @@ mod tests {
         // Moins d'apps que de colonnes : la popup se resserre.
         let s = popup_size(&group(2, 6));
         assert_eq!(s.w, PAD * 2.0 + 2.0 * CELL_W + GAP);
+    }
+
+    #[test]
+    fn list_layout_uses_rows() {
+        let mut g = group(5, 2);
+        g.layout = Layout::List;
+        let s = popup_size(&g);
+        assert_eq!(s.w, PAD * 2.0 + 2.0 * ROW_W + GAP);
+        assert_eq!(s.h, PAD * 2.0 + 3.0 * ROW_H + 2.0 * GAP + HEADER_H);
     }
 
     #[test]

@@ -126,6 +126,18 @@ pub fn from_bgra_with_mask(
     Some(img)
 }
 
+/// Niveaux de gris (luminance BT.709), transparence conservée.
+pub fn grayscale(img: &RgbaImage) -> RgbaImage {
+    let mut out = img.clone();
+    for p in out.pixels_mut() {
+        let y = (0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32).round() as u8;
+        p[0] = y;
+        p[1] = y;
+        p[2] = y;
+    }
+    out
+}
+
 /// Vrai si l'image n'a aucun pixel visible (certaines extractions rendent un carré vide).
 pub fn is_blank(img: &RgbaImage) -> bool {
     img.pixels().all(|p| p[3] == 0)
@@ -206,6 +218,8 @@ mod tests {
         assert_eq!(img.get_pixel(0, 0)[3], 255);
         assert!(from_bgra_with_mask(2, 1, color, None).is_some());
         assert!(is_blank(&RgbaImage::new(2, 2)));
+        let g = grayscale(&RgbaImage::from_pixel(1, 1, Rgba([255, 0, 0, 7])));
+        assert_eq!(*g.get_pixel(0, 0), Rgba([54, 54, 54, 7]));
         assert!(!is_blank(&img));
     }
 

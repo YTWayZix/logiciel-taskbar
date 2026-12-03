@@ -28,14 +28,7 @@ export function Popup() {
     document.documentElement.classList.add("popup-root");
     void api.popupGroup().then(load);
     const off = api.on("popup:show", (id) => void load(id));
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") void api.hidePopup();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      void off.then((f) => f());
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => void off.then((f) => f());
   }, [load]);
 
   // Après le rendu du groupe demandé : on montre la fenêtre et on place le focus.
@@ -65,6 +58,7 @@ export function Popup() {
       onLaunch={launch}
       onLaunchAll={() => api.launchAll(group.id).catch((e) => setError(errorText(e)))}
       onEdit={() => api.openManager(group.id)}
+      onClose={() => void api.hidePopup()}
     />
   );
 }

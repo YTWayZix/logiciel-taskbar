@@ -3,10 +3,13 @@
 
 export type Theme = "system" | "light" | "dark";
 export type HeaderPosition = "top" | "bottom" | "hidden";
+export type Layout = "grid" | "list";
+export type SortOrder = "manual" | "usage";
 
 export type Target =
   | { kind: "path"; path: string }
-  | { kind: "appsFolder"; appId: string };
+  | { kind: "appsFolder"; appId: string }
+  | { kind: "url"; url: string };
 
 export type GroupIcon =
   | { kind: "grid" }
@@ -19,6 +22,10 @@ export interface AppEntry {
   target: Target;
   args: string;
   admin: boolean;
+  /** Dossier de travail ; vide = celui de l'exécutable. */
+  workDir: string;
+  /** Lancements depuis Tiroir (tenu par Rust). */
+  launches: number;
 }
 
 export interface Group {
@@ -29,6 +36,9 @@ export interface Group {
   header: HeaderPosition;
   labels: boolean;
   icon: GroupIcon;
+  layout: Layout;
+  sort: SortOrder;
+  grayscale: boolean;
 }
 
 export interface Settings {

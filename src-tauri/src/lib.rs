@@ -52,6 +52,16 @@ fn handle_launch(app: &AppHandle, launch: Launch) {
             }
         }
         Launch::Tray => {}
+        Launch::Edit(id) => show_manager(app, Some(&id)),
+        Launch::LaunchAll(id) => {
+            let app = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let state = app.state::<AppState>();
+                if let Err(e) = commands::launch_group(&state, &id) {
+                    state.log(&format!("Tout lancer : {e}"));
+                }
+            });
+        }
     }
 }
 
@@ -129,6 +139,7 @@ pub fn run() {
             commands::set_settings,
             commands::resolve_paths,
             commands::resolve_start_apps,
+            commands::resolve_target,
             commands::list_start_apps,
             commands::launch_app,
             commands::launch_all,

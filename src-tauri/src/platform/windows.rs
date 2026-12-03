@@ -17,27 +17,32 @@ use windows::Win32::Graphics::Gdi::{
     BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
     DeleteObject, GetDIBits, GetObjectW, HBITMAP, HGDIOBJ,
 };
-use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_Link_TargetParsingPath};
+use windows::Win32::Storage::EnhancedStorage::{
+    PKEY_AppUserModel_ID, PKEY_Link_TargetParsingPath, PKEY_Title,
+};
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, CoUninitialize, IPersistFile, STGM_READ,
 };
+use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
-    IShellItem, IShellItem2, IShellItemImageFactory, IShellLinkW, KF_FLAG_DONT_VERIFY,
-    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHCreateItemFromParsingName, SHDefExtractIconW,
-    SHELLEXECUTEINFOW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW,
-    SHGetKnownFolderPath, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH,
-    SetCurrentProcessExplicitAppUserModelID, ShellExecuteExW, ShellLink,
+    ASSOCF_NOTRUNCATE, ASSOCSTR_EXECUTABLE, AssocQueryStringW, DestinationList,
+    EnumerableObjectCollection, ICustomDestinationList, IShellItem, IShellItem2,
+    IShellItemImageFactory, IShellLinkW, KF_FLAG_DONT_VERIFY, SEE_MASK_FLAG_NO_UI,
+    SEE_MASK_NOASYNC, SHCreateItemFromParsingName, SHDefExtractIconW, SHELLEXECUTEINFOW,
+    SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW, SHGetKnownFolderPath,
+    SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, SLGP_RAWPATH, SetCurrentProcessExplicitAppUserModelID,
+    ShellExecuteExW, ShellLink,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DestroyIcon, GetIconInfo, HICON, ICONINFO, PrivateExtractIconsW, SW_SHOWNORMAL,
 };
-use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
+use windows::core::{GUID, HSTRING, Interface, PCWSTR, PWSTR, w};
 
-use super::{APP_AUMID, StartApp};
+use super::{APP_AUMID, JumpTask, StartApp};
 use crate::grid_icon;
 use crate::model::Target;
 
@@ -69,17 +74,23 @@ pub fn init_process() {
     let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_AUMID)) };
 }
 
-pub fn launch(target: &Target, args: &str, admin: bool) -> Result<(), String> {
+pub fn launch(target: &Target, args: &str, admin: bool, work_dir: &str) -> Result<(), String> {
     let _com = Com::init();
     let file = HSTRING::from(target.shell_target());
     let params = HSTRING::from(args.trim());
     // Dossier de travail = celui de l'exécutable, comme un double-clic dans l'Explorateur.
     // Pas pour un .lnk : il porte son propre dossier de travail.
-    let dir = match target {
-        Target::Path { path } if path.to_ascii_lowercase().ends_with(".exe") => Path::new(path)
-            .parent()
-            .map(|p| HSTRING::from(p.as_os_str())),
-        _ => None,
+    // Dossier de travail : celui choisi pour l'app, sinon celui de l'exécutable, comme un
+    // double-clic dans l'Explorateur. Pas pour un .lnk : il porte le sien.
+    let dir = if !work_dir.trim().is_empty() {
+        Some(HSTRING::from(work_dir.trim()))
+    } else {
+        match target {
+            Target::Path { path } if path.to_ascii_lowercase().ends_with(".exe") => Path::new(path)
+                .parent()
+                .map(|p| HSTRING::from(p.as_os_str())),
+            _ => None,
+        }
     };
     let mut info = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
@@ -199,6 +210,12 @@ fn icon_locations(target: &Target) -> Vec<(String, i32)> {
     let mut out = Vec::new();
     match target {
         Target::Path { path } => path_icon_locations(path, &mut out),
+        // Un site web prend l'icône du navigateur par défaut.
+        Target::Url { .. } => {
+            if let Some(browser) = default_browser() {
+                out.push((browser, 0));
+            }
+        }
         Target::AppsFolder { app_id } => {
             let mut files = Vec::new();
             if let Some(p) = apps_folder_target(app_id) {
@@ -242,6 +259,25 @@ fn path_icon_locations(path: &str, out: &mut Vec<(String, i32)>) {
         }
     } else {
         out.push((path, 0));
+    }
+}
+
+/// Exécutable du navigateur par défaut (association du protocole `https`).
+fn default_browser() -> Option<String> {
+    unsafe {
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        AssocQueryStringW(
+            ASSOCF_NOTRUNCATE,
+            ASSOCSTR_EXECUTABLE,
+            w!("https"),
+            PCWSTR::null(),
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+        .ok()
+        .ok()?;
+        Some(wide_to_string(&buf)).filter(|s| !s.is_empty())
     }
 }
 
@@ -474,6 +510,43 @@ pub fn create_shortcut(
     Ok(())
 }
 
+/// Liste de raccourcis du bouton épinglé d'un groupe (clic droit) : rattachée à
+/// l'AppUserModelID du raccourci, elle ne s'affiche que sur ce bouton-là.
+pub fn set_jump_list(aumid: &str, exe: &Path, tasks: &[JumpTask]) -> Result<(), String> {
+    let _com = Com::init();
+    let fail = |e: windows::core::Error| format!("Liste de raccourcis impossible : {}", win_err(e));
+    unsafe {
+        let list: ICustomDestinationList =
+            CoCreateInstance(&DestinationList, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
+        list.SetAppID(&HSTRING::from(aumid)).map_err(fail)?;
+        let mut slots = 0u32;
+        let _removed: IObjectArray = list.BeginList(&mut slots).map_err(fail)?;
+        let items: IObjectCollection =
+            CoCreateInstance(&EnumerableObjectCollection, None, CLSCTX_INPROC_SERVER)
+                .map_err(fail)?;
+        for task in tasks {
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).map_err(fail)?;
+            link.SetPath(&HSTRING::from(exe.as_os_str()))
+                .map_err(fail)?;
+            link.SetArguments(&HSTRING::from(task.args.as_str()))
+                .map_err(fail)?;
+            link.SetIconLocation(&HSTRING::from(task.icon.as_os_str()), task.icon_index)
+                .map_err(fail)?;
+            let store: IPropertyStore = link.cast().map_err(fail)?;
+            store
+                .SetValue(&PKEY_Title, &PROPVARIANT::from(task.title.as_str()))
+                .map_err(fail)?;
+            store.Commit().map_err(fail)?;
+            items.AddObject(&link).map_err(fail)?;
+        }
+        let array: IObjectArray = items.cast().map_err(fail)?;
+        list.AddUserTasks(&array).map_err(fail)?;
+        list.CommitList().map_err(fail)?;
+    }
+    Ok(())
+}
+
 /// Applications du menu Démarrer (classiques et UWP). Toutes se lancent par
 /// `shell:AppsFolder\<AppID>`, quelle que soit leur nature.
 pub fn start_apps() -> Result<Vec<StartApp>, String> {
@@ -696,6 +769,7 @@ mod tests {
             },
             "/c exit 0",
             false,
+            "",
         )
         .unwrap();
         let err = launch(
@@ -704,6 +778,7 @@ mod tests {
             },
             "",
             false,
+            "",
         )
         .unwrap_err();
         assert!(err.starts_with("Introuvable"), "{err}");
@@ -716,6 +791,33 @@ mod tests {
         match start_apps() {
             Ok(apps) => println!("{} applications", apps.len()),
             Err(e) => println!("Get-StartApps indisponible : {e}"),
+        }
+    }
+
+    #[test]
+    fn writes_jump_list() {
+        let exe = std::env::current_exe().unwrap();
+        let tasks = [JumpTask {
+            title: "Tout lancer".into(),
+            args: "--launch-all t".into(),
+            icon: exe.clone(),
+            icon_index: 0,
+        }];
+        set_jump_list("CenterCloud.Tiroir.test", &exe, &tasks).unwrap();
+    }
+
+    #[test]
+    fn url_takes_browser_icon() {
+        // Le serveur de CI a Edge comme navigateur par défaut.
+        if default_browser().is_some() {
+            let img = extract_icon(
+                &Target::Url {
+                    url: "https://example.com".into(),
+                },
+                64,
+            )
+            .unwrap();
+            assert!(!grid_icon::is_blank(&img));
         }
     }
 

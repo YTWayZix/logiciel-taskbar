@@ -80,6 +80,33 @@ pub struct Group {
     pub labels: bool,
     #[serde(default)]
     pub icon: GroupIcon,
+    #[serde(default)]
+    pub layout: Layout,
+    #[serde(default)]
+    pub sort: SortOrder,
+    /// Icône de la barre des tâches en niveaux de gris.
+    #[serde(default)]
+    pub grayscale: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Layout {
+    /// Icônes en grille, nom dessous.
+    #[default]
+    Grid,
+    /// Lignes : icône à gauche, nom à droite (comme les paramètres rapides de Windows).
+    List,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SortOrder {
+    /// Ordre choisi par glisser-déposer.
+    #[default]
+    Manual,
+    /// Les plus lancées d'abord (compteur `launches`), à égalité l'ordre manuel.
+    Usage,
 }
 
 fn default_columns() -> u8 {
@@ -121,6 +148,12 @@ pub struct AppEntry {
     pub args: String,
     #[serde(default)]
     pub admin: bool,
+    /// Dossier de travail. Vide : celui de l'exécutable.
+    #[serde(default)]
+    pub work_dir: String,
+    /// Nombre de lancements depuis Tiroir (tri « les plus utilisées »).
+    #[serde(default)]
+    pub launches: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +167,8 @@ pub enum Target {
     Path { path: String },
     /// Une application du dossier « Applications » de Windows (UWP comprises).
     AppsFolder { app_id: String },
+    /// Un site web, ouvert dans le navigateur par défaut.
+    Url { url: String },
 }
 
 impl Target {
@@ -142,6 +177,7 @@ impl Target {
         match self {
             Target::Path { path } => path.clone(),
             Target::AppsFolder { app_id } => format!("shell:AppsFolder\\{app_id}"),
+            Target::Url { url } => url.clone(),
         }
     }
 }
@@ -156,7 +192,20 @@ impl Group {
             header: HeaderPosition::Top,
             labels: true,
             icon: GroupIcon::Grid,
+            layout: Layout::Grid,
+            sort: SortOrder::Manual,
+            grayscale: false,
         }
+    }
+
+    /// Applications dans l'ordre d'affichage de la popup.
+    pub fn display_order(&self) -> Vec<&AppEntry> {
+        let mut apps: Vec<&AppEntry> = self.apps.iter().collect();
+        if self.sort == SortOrder::Usage {
+            // Tri stable : à égalité de lancements, l'ordre manuel est conservé.
+            apps.sort_by_key(|a| std::cmp::Reverse(a.launches));
+        }
+        apps
     }
 
     /// Ramène un groupe reçu de l'interface dans des bornes sûres.
@@ -244,6 +293,22 @@ pub fn fallback_name(target: &Target) -> String {
                 stem.to_string()
             }
         }
+        Target::Url { url } => {
+            // « https://www.example.com/x » → « example.com »
+            let host = url
+                .split("://")
+                .nth(1)
+                .unwrap_or(url)
+                .split(['/', '?', '#'])
+                .next()
+                .unwrap_or(url);
+            let host = host.strip_prefix("www.").unwrap_or(host);
+            if host.is_empty() {
+                "Site web".into()
+            } else {
+                host.to_string()
+            }
+        }
         Target::AppsFolder { app_id } => {
             // « Microsoft.WindowsCalculator_8wekyb3d8bbwe!App » → « WindowsCalculator »
             let family = app_id.split('!').next().unwrap_or(app_id);
@@ -264,6 +329,8 @@ mod tests {
             target: Target::Path { path: path.into() },
             args: String::new(),
             admin: false,
+            work_dir: String::new(),
+            launches: 0,
         }
     }
 
@@ -316,6 +383,44 @@ mod tests {
         assert_ne!(d.id, g.id);
         assert_ne!(d.apps[0].id, g.apps[0].id);
         assert_eq!(d.name, "Jeux (copie)");
+    }
+
+    #[test]
+    fn url_names_and_usage_order() {
+        assert_eq!(
+            fallback_name(&Target::Url {
+                url: "https://www.youtube.com/feed".into()
+            }),
+            "youtube.com"
+        );
+        assert_eq!(
+            fallback_name(&Target::Url {
+                url: "mail.google.com".into()
+            }),
+            "mail.google.com"
+        );
+        let mut g = Group::new("g");
+        for (name, n) in [("a", 1), ("b", 5), ("c", 1), ("d", 9)] {
+            let mut e = app(name);
+            e.name = name.into();
+            e.launches = n;
+            g.apps.push(e);
+        }
+        let names = |g: &Group| {
+            g.display_order()
+                .iter()
+                .map(|a| a.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&g), ["a", "b", "c", "d"]);
+        g.sort = SortOrder::Usage;
+        assert_eq!(names(&g), ["d", "b", "a", "c"]);
+        // Ancien fichier sans les nouveaux champs : valeurs par défaut.
+        let old: Group = serde_json::from_str(r#"{"id":"x","name":"n"}"#).unwrap();
+        assert_eq!(
+            (old.layout, old.sort, old.grayscale),
+            (Layout::Grid, SortOrder::Manual, false)
+        );
     }
 
     #[test]

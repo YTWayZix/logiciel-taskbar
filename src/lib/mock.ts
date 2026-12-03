@@ -17,7 +17,7 @@ function tile(name: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-const app = (name: string, target: Target): AppEntry => ({ id: newId(), name, target, args: "", admin: false });
+const app = (name: string, target: Target): AppEntry => ({ id: newId(), name, target, args: "", admin: false, workDir: "", launches: 0 });
 const exe = (name: string, path: string) => app(name, { kind: "path", path });
 const uwp = (name: string, appId: string) => app(name, { kind: "appsFolder", appId });
 
@@ -118,6 +118,8 @@ export function mockApi(): Api {
     },
     resolvePaths: (paths) =>
       delay(paths.map((p) => resolve(p.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, ""), { kind: "path", path: p }))),
+    resolveTarget: (name, target) => delay(resolve(name ?? (target.kind === "url" ? new URL(target.url).hostname : "App"), target)),
+    pickFolder: async () => "C:\\Users\\vous\\Documents",
     resolveStartApps: (apps) => delay(apps.map((a) => resolve(a.name, { kind: "appsFolder", appId: a.appId }))),
     listStartApps: () => new Promise((r) => setTimeout(() => r(START_APPS), 400)),
     launchApp: async (groupId, appId) => console.info("lancement (démo)", groupId, appId),

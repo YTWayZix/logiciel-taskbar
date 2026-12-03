@@ -5,14 +5,14 @@ use std::path::Path;
 
 use image::RgbaImage;
 
-use super::StartApp;
+use super::{JumpTask, StartApp};
 use crate::model::Target;
 
 const ONLY_WINDOWS: &str = "Disponible sous Windows uniquement.";
 
 pub fn init_process() {}
 
-pub fn launch(_target: &Target, _args: &str, _admin: bool) -> Result<(), String> {
+pub fn launch(_target: &Target, _args: &str, _admin: bool, _work_dir: &str) -> Result<(), String> {
     Err(ONLY_WINDOWS.into())
 }
 
@@ -28,6 +28,10 @@ pub fn create_shortcut(
     _aumid: &str,
     _description: &str,
 ) -> Result<(), String> {
+    Ok(())
+}
+
+pub fn set_jump_list(_aumid: &str, _exe: &Path, _tasks: &[JumpTask]) -> Result<(), String> {
     Ok(())
 }
 

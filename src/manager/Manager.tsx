@@ -5,7 +5,7 @@ import { api, errorText, isTauri } from "../lib/api";
 import { addApps, moveItem, newGroup, targetKey } from "../lib/group";
 import { applyAppearance } from "../lib/theme";
 import type { AppEntry, AppState, Group, ResolvedApp, Settings } from "../lib/types";
-import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog } from "./dialogs";
+import { AppDialog, ConfirmDialog, PinDialog, SettingsDialog, StartAppsDialog, UrlDialog } from "./dialogs";
 import { GroupEditor, type SaveState } from "./GroupEditor";
 import { Sidebar } from "./Sidebar";
 import "./manager.css";
@@ -23,6 +23,7 @@ export function Manager() {
   const [freshIcons, setFreshIcons] = useState<Record<string, string>>({});
 
   const [startOpen, setStartOpen] = useState(false);
+  const [urlOpen, setUrlOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editingApp, setEditingApp] = useState<AppEntry | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -191,6 +192,19 @@ export function Manager() {
     if (resolved) addResolved(resolved);
   };
 
+  const onAddFolder = async () => {
+    const dir = await run(api.pickFolder("Ajouter un dossier"));
+    if (!dir) return;
+    const resolved = await run(api.resolvePaths([dir]));
+    if (resolved) addResolved(resolved);
+  };
+
+  const onAddUrl = async (url: string, name: string) => {
+    setUrlOpen(false);
+    const resolved = await run(api.resolveTarget(name || null, { kind: "url", url }));
+    if (resolved) addResolved([resolved]);
+  };
+
   const onPickIcon = async () => {
     const [path] = (await run(api.pickFiles({ title: "Choisir l'icône du groupe", filters: ICON_FILTERS, multiple: false }))) ?? [];
     if (path) edit((g) => ({ ...g, icon: { kind: "custom", path } }));
@@ -293,6 +307,8 @@ export function Manager() {
             windows={state.windows}
             onChange={edit}
             onAddFiles={() => void onAddFiles()}
+            onAddFolder={() => void onAddFolder()}
+            onAddUrl={() => setUrlOpen(true)}
             onAddStart={() => setStartOpen(true)}
             onEditApp={setEditingApp}
             onPickIcon={() => void onPickIcon()}
@@ -317,8 +333,10 @@ export function Manager() {
           if (resolved) addResolved(resolved);
         }}
       />
+      <UrlDialog open={urlOpen} onClose={() => setUrlOpen(false)} onAdd={(url, name) => void onAddUrl(url, name)} />
       <AppDialog
         app={editingApp}
+        onPickFolder={() => api.pickFolder("Dossier de travail")}
         icon={editingApp ? icons[editingApp.id] : undefined}
         onClose={() => setEditingApp(null)}
         onSave={(app) => {

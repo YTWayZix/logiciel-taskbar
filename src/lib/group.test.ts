@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addApps, gridMove, initial, moveItem, newGroup, popupSize, targetKey } from "./group";
+import { displayOrder, filterApps, normalizeUrl } from "./group";
 import type { AppEntry } from "./types";
 
 const entry = (path: string): AppEntry => ({
   id: path,
   name: path,
+  workDir: "",
+  launches: 0,
   target: { kind: "path", path },
   args: "",
   admin: false,
@@ -49,10 +52,46 @@ describe("popupSize (miroir de layout.rs)", () => {
   const apps = (n: number) => Array.from({ length: n }, (_, i) => entry(`a${i}.exe`));
   it("matches the Rust formula", () => {
     // Mêmes cas que layout::tests::size_follows_columns_and_rows
-    expect(popupSize({ apps: apps(6), columns: 4, header: "top", labels: true })).toEqual({ w: 24 + 4 * 84 + 12, h: 24 + 2 * 84 + 4 + 36 });
-    expect(popupSize({ apps: apps(2), columns: 6, header: "top", labels: true }).w).toBe(24 + 2 * 84 + 4);
-    expect(popupSize({ apps: apps(3), columns: 3, header: "hidden", labels: false }).h).toBe(24 + 60);
-    expect(popupSize({ apps: [], columns: 4, header: "top", labels: true })).toEqual({ w: 260, h: 156 });
-    expect(popupSize({ apps: apps(1), columns: 4, header: "top", labels: true }).w).toBe(180);
+    expect(popupSize({ apps: apps(6), columns: 4, header: "top", labels: true, layout: "grid" })).toEqual({ w: 24 + 4 * 84 + 12, h: 24 + 2 * 84 + 4 + 36 });
+    expect(popupSize({ apps: apps(2), columns: 6, header: "top", labels: true, layout: "grid" }).w).toBe(24 + 2 * 84 + 4);
+    expect(popupSize({ apps: apps(3), columns: 3, header: "hidden", labels: false, layout: "grid" }).h).toBe(24 + 60);
+    expect(popupSize({ apps: [], columns: 4, header: "top", labels: true, layout: "grid" })).toEqual({ w: 260, h: 156 });
+    expect(popupSize({ apps: apps(1), columns: 4, header: "top", labels: true, layout: "grid" }).w).toBe(180);
+    // layout::tests::list_layout_uses_rows
+    expect(popupSize({ apps: apps(5), columns: 2, header: "top", labels: true, layout: "list" })).toEqual({ w: 24 + 2 * 220 + 4, h: 24 + 3 * 44 + 8 + 36 });
+  });
+});
+
+describe("nouveautés du lot 1", () => {
+  const entry = (name: string, launches = 0) => ({
+    id: name,
+    name,
+    target: { kind: "path" as const, path: `${name}.exe` },
+    args: "",
+    admin: false,
+    workDir: "",
+    launches,
+  });
+
+  it("normalise les adresses web", () => {
+    expect(normalizeUrl("youtube.com")).toBe("https://youtube.com/");
+    expect(normalizeUrl("http://a.fr/x")).toBe("http://a.fr/x");
+    expect(normalizeUrl("pas une url")).toBeNull();
+    expect(normalizeUrl("localhost")).toBeNull();
+    expect(normalizeUrl("")).toBeNull();
+  });
+
+  it("trie par usage sans casser l'ordre manuel à égalité", () => {
+    const apps = [entry("a", 1), entry("b", 5), entry("c", 1), entry("d", 9)];
+    expect(displayOrder({ apps, sort: "manual" }).map((a) => a.name)).toEqual(["a", "b", "c", "d"]);
+    expect(displayOrder({ apps, sort: "usage" }).map((a) => a.name)).toEqual(["d", "b", "a", "c"]);
+  });
+
+  it("filtre sans accents ni casse, débuts de mots d'abord", () => {
+    const apps = [entry("Visual Studio Code"), entry("Écran"), entry("Discord"), entry("Code")];
+    expect(filterApps(apps, "ecr").map((a) => a.name)).toEqual(["Écran"]);
+    expect(filterApps(apps, "co").map((a) => a.name)).toEqual(["Code", "Visual Studio Code", "Discord"]);
+    expect(filterApps(apps, "zz")).toEqual([]);
+    expect(filterApps(apps, " ")).toHaveLength(4);
   });
 });

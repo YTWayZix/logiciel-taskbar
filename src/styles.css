@@ -423,3 +423,13 @@ dialog.dialog[open] {
     transition-duration: 1ms !important;
   }
 }
+
+/* Champ + bouton côte à côte (choisir un dossier…) */
+.input-row {
+  display: flex;
+  gap: 6px;
+}
+.input-row .input {
+  flex: 1;
+  min-width: 0;
+}

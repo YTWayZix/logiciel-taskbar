@@ -5,7 +5,18 @@ export function newId(): string {
 }
 
 export function newGroup(name = "Nouveau groupe"): Group {
-  return { id: newId(), name, apps: [], columns: 4, header: "top", labels: true, icon: { kind: "grid" } };
+  return {
+    id: newId(),
+    name,
+    apps: [],
+    columns: 4,
+    header: "top",
+    labels: true,
+    icon: { kind: "grid" },
+    layout: "grid",
+    sort: "manual",
+    grayscale: false,
+  };
 }
 
 export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
@@ -30,11 +41,68 @@ export function addApps(group: Group, entries: AppEntry[]): { group: Group; skip
 }
 
 export function targetKey(t: Target): string {
-  return t.kind === "path" ? `p:${t.path.toLowerCase()}` : `a:${t.appId.toLowerCase()}`;
+  switch (t.kind) {
+    case "path":
+      return `p:${t.path.toLowerCase()}`;
+    case "appsFolder":
+      return `a:${t.appId.toLowerCase()}`;
+    case "url":
+      return `u:${t.url.toLowerCase().replace(/\/+$/, "")}`;
+  }
 }
 
 export function targetLabel(t: Target): string {
-  return t.kind === "path" ? t.path : `Application du menu Démarrer · ${t.appId}`;
+  switch (t.kind) {
+    case "path":
+      return t.path;
+    case "appsFolder":
+      return `Application du menu Démarrer · ${t.appId}`;
+    case "url":
+      return t.url;
+  }
+}
+
+/** Adresse saisie → URL complète (`exemple.fr` → `https://exemple.fr`). `null` si invalide. */
+export function normalizeUrl(input: string): string | null {
+  const raw = input.trim();
+  if (!raw || /\s/.test(raw)) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const u = new URL(withScheme);
+    if ((u.protocol === "http:" || u.protocol === "https:") && !u.hostname.includes(".")) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/** Ordre d'affichage de la popup. Miroir de `Group::display_order` (model.rs). */
+export function displayOrder(g: Pick<Group, "apps" | "sort">): AppEntry[] {
+  const apps = g.apps.slice();
+  // Array.prototype.sort est stable : à égalité, l'ordre manuel est conservé.
+  if (g.sort === "usage") apps.sort((a, b) => (b.launches ?? 0) - (a.launches ?? 0));
+  return apps;
+}
+
+function fold(s: string): string {
+  return s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** Recherche dans la popup : sans accents ni casse, débuts de mots d'abord. */
+export function filterApps(apps: AppEntry[], query: string): AppEntry[] {
+  const q = fold(query.trim());
+  if (!q) return apps;
+  const rank = (a: AppEntry) => {
+    const name = fold(a.name);
+    if (name.startsWith(q)) return 0;
+    if (name.split(/[\s\-_.]+/).some((w) => w.startsWith(q))) return 1;
+    return name.includes(q) ? 2 : -1;
+  };
+  return apps
+    .map((a) => ({ a, r: rank(a) }))
+    .filter((x) => x.r >= 0)
+    .sort((x, y) => x.r - y.r)
+    .map((x) => x.a);
 }
 
 /** Initiale affichée quand une app n'a pas d'icône. */
@@ -79,16 +147,18 @@ export function groupSummary(g: Group): string {
 
 // Miroir de src-tauri/src/layout.rs::popup_size (pixels logiques). Sert à mettre l'aperçu
 // à l'échelle ; la vraie fenêtre est taillée par Rust.
-export const POPUP = { cellW: 84, cellH: 84, cellHCompact: 60, gap: 4, pad: 12, header: 36, emptyW: 260, emptyH: 120, minWWithHeader: 180 };
+export const POPUP = { cellW: 84, cellH: 84, cellHCompact: 60, rowW: 220, rowH: 44, gap: 4, pad: 12, header: 36, emptyW: 260, emptyH: 120, minWWithHeader: 180 };
 
-export function popupSize(g: Pick<Group, "apps" | "columns" | "header" | "labels">): { w: number; h: number } {
+export function popupSize(g: Pick<Group, "apps" | "columns" | "header" | "labels" | "layout">): { w: number; h: number } {
   const n = g.apps.length;
   const header = g.header === "hidden" ? 0 : POPUP.header;
   if (n === 0) return { w: POPUP.emptyW, h: POPUP.emptyH + header };
   const cols = Math.min(Math.max(1, g.columns), n);
   const rows = Math.ceil(n / cols);
-  const cellH = g.labels ? POPUP.cellH : POPUP.cellHCompact;
-  const w = POPUP.pad * 2 + cols * POPUP.cellW + (cols - 1) * POPUP.gap;
+  const list = g.layout === "list";
+  const cellW = list ? POPUP.rowW : POPUP.cellW;
+  const cellH = list ? POPUP.rowH : g.labels ? POPUP.cellH : POPUP.cellHCompact;
+  const w = POPUP.pad * 2 + cols * cellW + (cols - 1) * POPUP.gap;
   const h = POPUP.pad * 2 + rows * cellH + (rows - 1) * POPUP.gap + header;
   return { w: Math.max(w, header ? POPUP.minWWithHeader : 0), h };
 }

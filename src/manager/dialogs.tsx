@@ -1,8 +1,8 @@
-import { Check, Download, Search, Upload } from "../components/icons";
+import { Check, Download, FolderOpen, Search, Upload } from "../components/icons";
 import { useEffect, useMemo, useState } from "react";
 import { AppIcon, Dialog, Segmented, Toggle } from "../components/ui";
 import { api, errorText } from "../lib/api";
-import { targetKey, targetLabel } from "../lib/group";
+import { normalizeUrl, targetKey, targetLabel } from "../lib/group";
 import type { AppEntry, Settings, StartApp, Theme } from "../lib/types";
 
 // ---------- Menu Démarrer ----------
@@ -104,12 +104,14 @@ export function AppDialog({
   onClose,
   onSave,
   onRemove,
+  onPickFolder,
 }: {
   app: AppEntry | null;
   icon?: string;
   onClose: () => void;
   onSave: (app: AppEntry) => void;
   onRemove: (id: string) => void;
+  onPickFolder?: () => Promise<string | null>;
 }) {
   const [draft, setDraft] = useState<AppEntry | null>(app);
   useEffect(() => setDraft(app), [app]);
@@ -145,6 +147,34 @@ export function AppDialog({
                 onChange={(e) => setDraft({ ...d, args: e.target.value })}
               />
             </div>
+            {d.target.kind === "path" && (
+              <div className="field">
+                <label className="field-label" htmlFor="app-dir">
+                  Dossier de travail
+                </label>
+                <div className="input-row">
+                  <input
+                    id="app-dir"
+                    className="input"
+                    value={d.workDir}
+                    placeholder="Celui du programme"
+                    spellCheck={false}
+                    onChange={(e) => setDraft({ ...d, workDir: e.target.value })}
+                  />
+                  {onPickFolder && (
+                    <button
+                      type="button"
+                      className="btn btn-icon"
+                      title="Choisir un dossier"
+                      aria-label="Choisir un dossier"
+                      onClick={() => void onPickFolder().then((dir) => dir && setDraft((cur) => cur && { ...cur, workDir: dir }))}
+                    >
+                      <FolderOpen />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
             <Toggle
               label="Lancer en administrateur"
               hint="Windows demandera une confirmation à chaque lancement."
@@ -169,6 +199,65 @@ export function AppDialog({
           </div>
         </>
       )}
+    </Dialog>
+  );
+}
+
+// ---------- Site web ----------
+export function UrlDialog({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (url: string, name: string) => void }) {
+  const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
+  useEffect(() => {
+    if (open) {
+      setUrl("");
+      setName("");
+    }
+  }, [open]);
+  const normalized = normalizeUrl(url);
+  const submit = () => normalized && onAdd(normalized, name.trim());
+  return (
+    <Dialog open={open} onClose={onClose} width={440} labelledBy="url-title">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <div className="dialog-body">
+          <h2 className="dialog-title" id="url-title">
+            Ajouter un site web
+          </h2>
+          <div className="field">
+            <label className="field-label" htmlFor="url-input">
+              Adresse
+            </label>
+            <input
+              id="url-input"
+              className="input"
+              value={url}
+              placeholder="youtube.com"
+              spellCheck={false}
+              autoFocus
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="url-name">
+              Nom affiché
+            </label>
+            <input id="url-name" className="input" value={name} maxLength={60} placeholder="Facultatif" onChange={(e) => setName(e.target.value)} />
+          </div>
+          <p className="muted">Le site s'ouvre dans votre navigateur par défaut.</p>
+        </div>
+        <div className="dialog-footer">
+          <button type="button" className="btn" onClick={onClose}>
+            Annuler
+          </button>
+          <button type="submit" className="btn btn-accent" disabled={!normalized}>
+            Ajouter
+          </button>
+        </div>
+      </form>
     </Dialog>
   );
 }

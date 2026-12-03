@@ -1,11 +1,11 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AppWindow, Copy, FolderOpen, LayoutGrid, Pin, Play, Refresh, ShieldCheck, Terminal, Trash, Close } from "../components/icons";
+import { AppWindow, Copy, Folder, FolderOpen, Globe, LayoutGrid, Pin, Play, Refresh, ShieldCheck, Terminal, Trash, Close } from "../components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon, Segmented, Toggle } from "../components/ui";
 import { moveItem, popupSize } from "../lib/group";
-import { MAX_COLUMNS, MIN_COLUMNS, type AppEntry, type Group, type GroupIcon, type HeaderPosition } from "../lib/types";
+import { MAX_COLUMNS, MIN_COLUMNS, type AppEntry, type Group, type GroupIcon, type HeaderPosition, type Layout, type SortOrder } from "../lib/types";
 import { PopupView } from "../popup/PopupView";
 
 export type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
@@ -26,6 +26,8 @@ export function GroupEditor({
   windows,
   onChange,
   onAddFiles,
+  onAddFolder,
+  onAddUrl,
   onAddStart,
   onEditApp,
   onPickIcon,
@@ -42,6 +44,8 @@ export function GroupEditor({
   windows: boolean;
   onChange: (update: (g: Group) => Group) => void;
   onAddFiles: () => void;
+  onAddFolder: () => void;
+  onAddUrl: () => void;
   onAddStart: () => void;
   onEditApp: (app: AppEntry) => void;
   onPickIcon: () => void;
@@ -120,6 +124,12 @@ export function GroupEditor({
             </h2>
             <button type="button" className="btn" onClick={onAddFiles}>
               <FolderOpen /> Fichiers…
+            </button>
+            <button type="button" className="btn btn-icon" onClick={onAddFolder} title="Ajouter un dossier" aria-label="Ajouter un dossier">
+              <Folder />
+            </button>
+            <button type="button" className="btn btn-icon" onClick={onAddUrl} title="Ajouter un site web" aria-label="Ajouter un site web">
+              <Globe />
             </button>
             <button type="button" className="btn" onClick={onAddStart}>
               <AppWindow /> Menu Démarrer…
@@ -207,7 +217,33 @@ export function GroupEditor({
                   ]}
                 />
               </div>
-              <Toggle label="Noms sous les icônes" checked={group.labels} onChange={(labels) => onChange((g) => ({ ...g, labels }))} />
+              <div className="settings-row">
+                <span className="settings-row-head">Disposition</span>
+                <Segmented<Layout>
+                  label="Disposition"
+                  value={group.layout}
+                  onChange={(layout) => onChange((g) => ({ ...g, layout, columns: layout === "list" ? Math.min(g.columns, 2) : g.columns }))}
+                  options={[
+                    { value: "grid", label: "Grille" },
+                    { value: "list", label: "Liste" },
+                  ]}
+                />
+              </div>
+              <div className="settings-row">
+                <span className="settings-row-head">Ordre</span>
+                <Segmented<SortOrder>
+                  label="Ordre des applications"
+                  value={group.sort}
+                  onChange={(sort) => onChange((g) => ({ ...g, sort }))}
+                  options={[
+                    { value: "manual", label: "Le mien" },
+                    { value: "usage", label: "Plus utilisées" },
+                  ]}
+                />
+              </div>
+              {group.layout === "grid" && (
+                <Toggle label="Noms sous les icônes" checked={group.labels} onChange={(labels) => onChange((g) => ({ ...g, labels }))} />
+              )}
               <div className="settings-row">
                 <span className="settings-row-head">Icône dans la barre des tâches</span>
                 <Segmented<GroupIcon["kind"]>
@@ -226,6 +262,12 @@ export function GroupEditor({
                   </span>
                 )}
               </div>
+              <Toggle
+                label="Icône en noir et blanc"
+                hint="Plus discrète dans la barre des tâches."
+                checked={group.grayscale}
+                onChange={(grayscale) => onChange((g) => ({ ...g, grayscale }))}
+              />
             </div>
           </section>
         </div>

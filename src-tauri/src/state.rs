@@ -149,6 +149,8 @@ impl AppState {
             target,
             args: String::new(),
             admin: false,
+            work_dir: String::new(),
+            launches: 0,
         };
         self.cache_icon(&entry);
         let icon = data_url(&self.paths.app_icon(&entry.id));
@@ -250,17 +252,58 @@ impl AppState {
         } else {
             self.exe.clone()
         };
+        let aumid = platform::group_aumid(&group.id);
         platform::create_shortcut(
             &self.paths.shortcut(&group.name),
             &self.exe,
             &cli::open_args(&group.id),
             &icon,
-            &platform::group_aumid(&group.id),
+            &aumid,
             &format!("Groupe Tiroir : {}", group.name),
-        )
+        )?;
+        // Clic droit sur le bouton épinglé. Un échec n'empêche pas le groupe de marcher.
+        let tasks = [
+            platform::JumpTask {
+                title: "Tout lancer".into(),
+                args: cli::launch_all_args(&group.id),
+                icon: icon.clone(),
+                icon_index: 0,
+            },
+            platform::JumpTask {
+                title: "Modifier le groupe".into(),
+                args: cli::edit_args(&group.id),
+                icon: self.exe.clone(),
+                icon_index: 0,
+            },
+        ];
+        if let Err(e) = platform::set_jump_list(&aumid, &self.exe, &tasks) {
+            self.log(&format!("{} : {e}", group.name));
+        }
+        Ok(())
+    }
+
+    /// Compte un lancement (tri « les plus utilisées »). Échec d'écriture : sans gravité.
+    pub fn count_launch(&self, group_id: &str, app_ids: &[String]) {
+        let mut s = self.snapshot();
+        let Some(g) = s.groups.iter_mut().find(|g| g.id == group_id) else {
+            return;
+        };
+        for a in g.apps.iter_mut().filter(|a| app_ids.contains(&a.id)) {
+            a.launches = a.launches.saturating_add(1);
+        }
+        let _ = self.persist(&s);
     }
 
     fn group_image(&self, group: &Group) -> Option<image::RgbaImage> {
+        let img = self.group_image_color(group)?;
+        Some(if group.grayscale {
+            grid_icon::grayscale(&img)
+        } else {
+            img
+        })
+    }
+
+    fn group_image_color(&self, group: &Group) -> Option<image::RgbaImage> {
         let app_icons = |limit: usize| -> Vec<image::RgbaImage> {
             group
                 .apps

@@ -9,17 +9,21 @@ l'épinglez, Windows le gère comme n'importe quel autre.
 Une application CenterCloud. Concept inspiré d'[AppGroup](https://github.com/iandiv/AppGroup)
 (MIT) : l'idée est reprise, le code et l'identité sont originaux.
 
-## Ce que fait la v0.1
+## Ce que fait Tiroir
 - Groupes : créer, renommer, dupliquer, supprimer, réordonner.
-- Applications : `.exe`, raccourcis `.lnk`, liens `.url` (Steam…), documents, et toutes les
-  applications du menu Démarrer, UWP comprises. Ajout par boîte de dialogue, par liste du
-  menu Démarrer ou en glissant des fichiers sur la fenêtre.
-- Par application : nom affiché, arguments de lancement, exécution en administrateur.
-- Popup : 1 à 8 colonnes, titre en haut, en bas ou masqué, noms sous les icônes ou non,
-  thème clair/sombre comme Windows, couleur d'accent du système, effet Mica (Windows 11)
-  ou acrylique (Windows 10). Navigation au clavier : flèches, Entrée, Échap.
+- Contenu d'un groupe : `.exe`, raccourcis `.lnk`, liens `.url` (Steam…), documents,
+  dossiers, sites web, et toutes les applications du menu Démarrer, UWP comprises. Ajout
+  par boîte de dialogue, par liste du menu Démarrer ou en glissant des fichiers.
+- Par application : nom affiché, arguments, dossier de travail, exécution en administrateur.
+- Popup : grille (1 à 8 colonnes) ou liste, titre en haut, en bas ou masqué, ordre manuel
+  ou « les plus utilisées », thème clair/sombre comme Windows, couleur d'accent, Mica
+  (Windows 11) ou acrylique (Windows 10).
+- Clavier dans la popup : `1` à `9` lancent la n-ième app, `Ctrl+Entrée` lance tout, taper
+  des lettres filtre la liste, flèches + `Entrée`, `Échap` vide la recherche puis ferme.
+- Clic droit sur le bouton épinglé : « Tout lancer », « Modifier le groupe ».
 - Icône du groupe : grille des quatre premières applications, icône de la première, ou une
-  image au choix (`.ico`, `.png`, `.exe`…).
+  image au choix ; en couleur ou en noir et blanc. Icônes des apps extraites par plusieurs
+  méthodes ; les échecs sont notés dans `tiroir.log`, le bouton ⟳ les réessaie.
 - « Tout lancer », zone de notification, démarrage avec Windows, export / import en JSON.
 
 ## Installer

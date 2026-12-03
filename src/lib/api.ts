@@ -1,7 +1,7 @@
 // Accès au cœur Rust. Hors de Tauri (navigateur, tests), bascule sur un bouchon en mémoire :
 // l'interface se développe et se vérifie sans Windows.
 
-import type { AppState, Group, ResolvedApp, Settings, StartApp } from "./types";
+import type { AppState, Group, ResolvedApp, Settings, StartApp, Target } from "./types";
 import { mockApi } from "./mock";
 
 export interface Api {
@@ -14,6 +14,8 @@ export interface Api {
   setSettings(settings: Settings): Promise<AppState>;
   resolvePaths(paths: string[]): Promise<ResolvedApp[]>;
   resolveStartApps(apps: StartApp[]): Promise<ResolvedApp[]>;
+  resolveTarget(name: string | null, target: Target): Promise<ResolvedApp>;
+  pickFolder(title: string): Promise<string | null>;
   listStartApps(): Promise<StartApp[]>;
   launchApp(groupId: string, appId: string, fromPopup: boolean): Promise<void>;
   launchAll(groupId: string): Promise<void>;
@@ -53,6 +55,12 @@ function tauriApi(): Api {
     setSettings: (settings) => call("set_settings", { settings }),
     resolvePaths: (paths) => call("resolve_paths", { paths }),
     resolveStartApps: (apps) => call("resolve_start_apps", { apps }),
+    resolveTarget: (name, target) => call("resolve_target", { name, target }),
+    async pickFolder(title) {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const picked = await open({ title, directory: true, multiple: false });
+      return typeof picked === "string" ? picked : null;
+    },
     listStartApps: () => call("list_start_apps"),
     launchApp: (groupId, appId, fromPopup) => call("launch_app", { groupId, appId, fromPopup }),
     launchAll: (groupId) => call("launch_all", { groupId }),
