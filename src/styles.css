@@ -293,6 +293,8 @@ select {
 /* Curseur */
 .range {
   width: 100%;
+  /* Marge par défaut du navigateur : 2 px de trop à droite. */
+  margin: 0;
   accent-color: var(--accent-fill);
 }
 

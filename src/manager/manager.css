@@ -1,6 +1,7 @@
 .manager {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  /* La colonne des groupes suit la fenêtre : 200 px à la taille minimale, 280 en grand. */
+  grid-template-columns: clamp(200px, 20vw, 280px) minmax(0, 1fr);
   height: 100%;
 }
 
@@ -134,7 +135,8 @@
   display: grid;
   gap: 24px;
   padding: 28px 32px 40px;
-  max-width: 1120px;
+  max-width: 1360px;
+  margin: 0 auto;
 }
 .editor-head {
   display: flex;
@@ -187,9 +189,24 @@
   gap: 24px;
   align-items: start;
 }
-@media (max-width: 980px) {
+/* Réglé sur la largeur de la zone d'édition, pas de la fenêtre : c'est elle qui compte,
+   une fois la colonne des groupes posée. */
+.main {
+  container: main / inline-size;
+}
+@container main (max-width: 820px) {
   .editor-body {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container main (max-width: 600px) {
+  .editor {
+    padding: 20px 20px 32px;
+  }
+}
+@container main (min-width: 1300px) {
+  .editor-body {
+    grid-template-columns: minmax(0, 1fr) 360px;
   }
 }
 
@@ -202,8 +219,24 @@
 .card-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 14px;
+}
+/* Carte des applications étroite : les boutons d'ajout perdent leur libellé (l'infobulle
+   le garde). En dessous encore, la barre passe sous le titre plutôt que d'être coupée. */
+.apps-card {
+  container: apps / inline-size;
+}
+@container apps (max-width: 600px) {
+  .apps-card .btn-label {
+    display: none;
+  }
+}
+@container apps (max-width: 340px) {
+  .apps-card .card-title {
+    flex-basis: 100%;
+  }
 }
 .card-title {
   flex: 1;
@@ -227,6 +260,10 @@
 .settings-row {
   display: grid;
   gap: 8px;
+  min-width: 0;
+}
+.settings-row > * {
+  min-width: 0;
 }
 .settings-row-head {
   display: flex;

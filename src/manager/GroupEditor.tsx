@@ -119,13 +119,13 @@ export function GroupEditor({
       </header>
 
       <div className="editor-body">
-        <section className="card" aria-labelledby="apps-title">
+        <section className="card apps-card" aria-labelledby="apps-title">
           <div className="card-head">
             <h2 className="card-title" id="apps-title">
               Applications <span className="card-count">{group.apps.length || ""}</span>
             </h2>
-            <button type="button" className="btn" onClick={onAddFiles}>
-              <FolderOpen /> Fichiers…
+            <button type="button" className="btn" onClick={onAddFiles} title="Ajouter des fichiers" aria-label="Ajouter des fichiers">
+              <FolderOpen /> <span className="btn-label">Fichiers…</span>
             </button>
             <button type="button" className="btn btn-icon" onClick={onAddFolder} title="Ajouter un dossier" aria-label="Ajouter un dossier">
               <Folder />
@@ -136,8 +136,8 @@ export function GroupEditor({
             <button type="button" className="btn btn-icon" onClick={onAddGroup} title="Ajouter un sous-groupe" aria-label="Ajouter un sous-groupe">
               <SubGroup />
             </button>
-            <button type="button" className="btn" onClick={onAddStart}>
-              <AppWindow /> Menu Démarrer…
+            <button type="button" className="btn" onClick={onAddStart} title="Ajouter depuis le menu Démarrer" aria-label="Ajouter depuis le menu Démarrer">
+              <AppWindow /> <span className="btn-label">Menu Démarrer…</span>
             </button>
             <button
               type="button"
