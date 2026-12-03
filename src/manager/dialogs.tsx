@@ -1,4 +1,4 @@
-import { Check, Download, Search, Upload } from "lucide-react";
+import { Check, Download, Search, Upload } from "../components/icons";
 import { useEffect, useMemo, useState } from "react";
 import { AppIcon, Dialog, Segmented, Toggle } from "../components/ui";
 import { api, errorText } from "../lib/api";

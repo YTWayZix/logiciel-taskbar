@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { CircleAlert, Info } from "lucide-react";
+import { CircleAlert, Info } from "./icons";
 import { hueFor, initial } from "../lib/group";
 
 export function AppIcon({ name, src, size = 32 }: { name: string; src?: string | null; size?: number }) {

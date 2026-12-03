@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { Pencil, Play } from "lucide-react";
+import { Pencil, Play } from "../components/icons";
 import { AppIcon } from "../components/ui";
 import { gridMove } from "../lib/group";
 import type { Group } from "../lib/types";

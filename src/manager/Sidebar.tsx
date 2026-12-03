@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Plus, Settings } from "lucide-react";
+import { Plus, Settings } from "../components/icons";
 import { GroupGlyph } from "../components/ui";
 import { Logo } from "../components/Logo";
 import { groupSummary } from "../lib/group";

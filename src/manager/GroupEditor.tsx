@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AppWindow, Copy, FolderOpen, LayoutGrid, Pin, Play, RefreshCw, ShieldCheck, SquareTerminal, Trash2, X } from "lucide-react";
+import { AppWindow, Copy, FolderOpen, LayoutGrid, Pin, Play, Refresh, ShieldCheck, Terminal, Trash, Close } from "../components/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AppIcon, Segmented, Toggle } from "../components/ui";
 import { moveItem, popupSize } from "../lib/group";
@@ -107,7 +107,7 @@ export function GroupEditor({
             <Copy />
           </button>
           <button type="button" className="btn btn-subtle btn-icon btn-danger" onClick={onDelete} title="Supprimer" aria-label="Supprimer le groupe">
-            <Trash2 />
+            <Trash />
           </button>
         </div>
       </header>
@@ -132,7 +132,7 @@ export function GroupEditor({
               title="Actualiser les icônes"
               aria-label="Actualiser les icônes"
             >
-              <RefreshCw />
+              <Refresh />
             </button>
           </div>
           {group.apps.length === 0 ? (
@@ -275,7 +275,7 @@ function SortableApp({ app, icon, onEdit, onRemove }: { app: AppEntry; icon?: st
       {(app.admin || app.args) && (
         <span className="app-tile-badges">
           {app.admin && <ShieldCheck aria-label="Administrateur" />}
-          {app.args && <SquareTerminal aria-label="Arguments" />}
+          {app.args && <Terminal aria-label="Arguments" />}
         </span>
       )}
       <button
@@ -289,7 +289,7 @@ function SortableApp({ app, icon, onEdit, onRemove }: { app: AppEntry; icon?: st
           onRemove();
         }}
       >
-        <X />
+        <Close />
       </button>
       <AppIcon name={app.name} src={icon} size={36} />
       <span className="app-tile-name">{app.name}</span>
