@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppIcon, Dialog, Segmented, Toggle } from "../components/ui";
 import { api, errorText } from "../lib/api";
 import { normalizeUrl, targetKey, targetLabel } from "../lib/group";
-import type { AppEntry, Settings, StartApp, Theme } from "../lib/types";
+import type { AppEntry, Settings, StartApp, Theme, UpdateInfo } from "../lib/types";
 
 // ---------- Menu Démarrer ----------
 export function StartAppsDialog({
@@ -314,7 +314,10 @@ export function SettingsDialog({
   onImport,
   onImportForeign,
   version,
+  update,
+  installing,
   onCheckUpdate,
+  onInstallUpdate,
 }: {
   open: boolean;
   settings: Settings;
@@ -325,7 +328,10 @@ export function SettingsDialog({
   onImport: () => void;
   onImportForeign: (folder: boolean) => void;
   version: string;
+  update: UpdateInfo | null;
+  installing: boolean;
   onCheckUpdate: () => void;
+  onInstallUpdate: () => void;
 }) {
   const [autostart, setAutostart] = useState<boolean | null>(null);
   useEffect(() => {
@@ -393,11 +399,22 @@ export function SettingsDialog({
           checked={settings.checkUpdates}
           onChange={(checkUpdates) => onChange({ ...settings, checkUpdates })}
         />
-        <div>
-          <button type="button" className="btn" onClick={onCheckUpdate}>
-            <Refresh /> Chercher maintenant
-          </button>
-        </div>
+        {update ? (
+          <div className="settings-update">
+            <span>
+              <strong>Tiroir {update.version}</strong> est disponible.
+            </span>
+            <button type="button" className="btn btn-accent" disabled={installing} onClick={onInstallUpdate}>
+              {installing ? "Téléchargement…" : update.canInstall ? "Installer" : "Télécharger"}
+            </button>
+          </div>
+        ) : (
+          <div>
+            <button type="button" className="btn" onClick={onCheckUpdate}>
+              <Refresh /> Chercher maintenant
+            </button>
+          </div>
+        )}
         <p className="about">
           Tiroir {version} · CenterCloud{windows ? "" : " · démo navigateur"}
         </p>

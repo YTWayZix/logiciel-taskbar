@@ -32,6 +32,8 @@ export function Manager() {
   const [pin, setPin] = useState<{ name: string; path: string } | null>(null);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [installing, setInstalling] = useState(false);
+  // « Plus tard » masque le bandeau seulement : la mise à jour reste dans les Réglages.
+  const [bannerHidden, setBannerHidden] = useState(false);
 
   // Enregistrement automatique : chaque modification incrémente `version` ; une réponse
   // n'efface l'état « modifié » que si rien n'a bougé pendant l'aller-retour.
@@ -337,9 +339,10 @@ export function Manager() {
         onCreate={() => void create()}
         onReorder={onReorder}
         onSettings={() => setSettingsOpen(true)}
+        updateAvailable={update !== null}
       />
       <main className="main">
-        {update && (
+        {update && !bannerHidden && (
           <div className="update-bar" role="status">
             <Refresh />
             <span>
@@ -348,7 +351,7 @@ export function Manager() {
             <button type="button" className="btn btn-accent" disabled={installing} onClick={() => void onInstallUpdate()}>
               {installing ? "Téléchargement…" : update.canInstall ? "Installer" : "Télécharger"}
             </button>
-            <button type="button" className="btn btn-subtle btn-icon" title="Plus tard" aria-label="Plus tard" onClick={() => setUpdate(null)}>
+            <button type="button" className="btn btn-subtle btn-icon" title="Plus tard" aria-label="Plus tard" onClick={() => setBannerHidden(true)}>
               <Close />
             </button>
           </div>
@@ -420,7 +423,10 @@ export function Manager() {
         onImport={() => void onImport()}
         onImportForeign={(folder) => void onImportForeign(folder)}
         version={state.version}
+        update={update}
+        installing={installing}
         onCheckUpdate={() => void onCheckUpdate()}
+        onInstallUpdate={() => void onInstallUpdate()}
       />
       <ConfirmDialog
         open={confirmDelete}

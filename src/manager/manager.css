@@ -552,3 +552,29 @@
 .update-bar-current {
   color: var(--text-3);
 }
+
+/* Pastille sur l'engrenage : une mise à jour attend dans les Réglages. */
+.settings-btn {
+  position: relative;
+}
+.update-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-fill);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+.settings-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--stroke);
+  background: var(--surface-2);
+  font-size: 13px;
+}

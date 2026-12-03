@@ -17,6 +17,7 @@ export function Sidebar({
   onCreate,
   onReorder,
   onSettings,
+  updateAvailable,
 }: {
   groups: Group[];
   icons: Record<string, string>;
@@ -27,6 +28,7 @@ export function Sidebar({
   onCreate: () => void;
   onReorder: (from: number, to: number) => void;
   onSettings: () => void;
+  updateAvailable: boolean;
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -66,8 +68,15 @@ export function Sidebar({
       </DndContext>
       <div className="sidebar-footer">
         <span className="demo-chip">{demo ? "Démo navigateur : rien n'est lancé" : ""}</span>
-        <button type="button" className="btn btn-subtle btn-icon" title="Réglages" aria-label="Réglages" onClick={onSettings}>
+        <button
+          type="button"
+          className="btn btn-subtle btn-icon settings-btn"
+          title={updateAvailable ? "Réglages · mise à jour disponible" : "Réglages"}
+          aria-label={updateAvailable ? "Réglages, mise à jour disponible" : "Réglages"}
+          onClick={onSettings}
+        >
           <Settings />
+          {updateAvailable && <span className="update-dot" aria-hidden />}
         </button>
       </div>
     </nav>
