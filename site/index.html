@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tiroir · des tiroirs pour votre barre des tâches</title>
+  <meta name="description" content="Tiroir range vos applications Windows par groupes. Chaque groupe s'épingle comme une seule icône : un clic l'ouvre, un autre lance l'application. Gratuit, open source, Windows 10 et 11." />
+  <link rel="canonical" href="https://ytwayzix.github.io/logiciel-taskbar/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="fr_FR" />
+  <meta property="og:title" content="Tiroir · des tiroirs pour votre barre des tâches" />
+  <meta property="og:description" content="Rangez vos applications Windows par groupes, à un clic depuis la barre des tâches. Gratuit et open source." />
+  <meta property="og:url" content="https://ytwayzix.github.io/logiciel-taskbar/" />
+  <meta property="og:image" content="https://ytwayzix.github.io/logiciel-taskbar/img/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0A5BD3" />
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="img/favicon-32.png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Tiroir",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "UtilitiesApplication",
+    "description": "Rangez vos applications Windows par groupes, à un clic depuis la barre des tâches.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "license": "https://opensource.org/licenses/MIT",
+    "author": { "@type": "Organization", "name": "CenterCloud" }
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="./" aria-label="Tiroir, accueil">
+        <img src="img/logo.svg" width="32" height="32" alt="" />
+        <span>Tiroir</span>
+      </a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#fonctions">Fonctions</a>
+        <a href="#questions">Questions</a>
+        <a href="https://github.com/YTWayZix/logiciel-taskbar">GitHub</a>
+      </nav>
+      <a class="btn btn-primary btn-small" data-download href="https://github.com/YTWayZix/logiciel-taskbar/releases/latest">Télécharger</a>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <!-- Hero : la démo de rangement est le propos de la page -->
+    <section class="hero">
+      <div class="wrap">
+        <p class="tag">Logiciel gratuit pour Windows</p>
+        <h1 class="display">Des tiroirs pour votre barre des tâches.</h1>
+        <div class="hero-row">
+          <p class="lead">
+            Rangez vos applications par groupes. Chaque groupe s'épingle comme une seule
+            icône&nbsp;: un clic l'ouvre, un autre lance l'application.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" data-download href="https://github.com/YTWayZix/logiciel-taskbar/releases/latest">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" /></svg>
+              Télécharger pour Windows
+            </a>
+            <p class="meta"><span data-version>Dernière version</span> · Windows 10 et 11 · 64 bits</p>
+          </div>
+        </div>
+
+        <figure class="demo" id="demo" data-state="mess">
+          <div class="desk" aria-hidden="true">
+            <div class="desk-count"><span class="count-label">Avant</span> <strong data-count>17</strong> icônes</div>
+          </div>
+          <div class="popup" id="demo-popup" role="dialog" aria-modal="false" aria-labelledby="demo-popup-title" hidden>
+            <p class="popup-title" id="demo-popup-title"></p>
+            <ul class="popup-grid"></ul>
+          </div>
+          <div class="taskbar" role="group" aria-label="Barre des tâches de démonstration"></div>
+          <figcaption class="demo-caption">
+            <span>Démonstration : cliquez sur un groupe pour l'ouvrir.</span>
+            <button type="button" class="btn btn-ghost" data-toggle>Ranger la barre</button>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="facts" aria-label="En bref">
+      <ul class="wrap facts-list">
+        <li><strong>Gratuit et open source</strong><span>Licence MIT, code sur GitHub.</span></li>
+        <li><strong>Rien ne sort de votre PC</strong><span>Seule la recherche de mises à jour contacte GitHub.</span></li>
+        <li><strong>Sans droits administrateur</strong><span>L'installateur reste dans votre profil.</span></li>
+        <li><strong>Mises à jour signées</strong><span>Vérifiées avant d'être installées.</span></li>
+      </ul>
+    </section>
+
+    <section class="section" aria-labelledby="etapes-titre">
+      <div class="wrap">
+        <p class="tag">Comment ça marche</p>
+        <h2 class="h2" id="etapes-titre">Trois gestes, une seule fois.</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-n" aria-hidden="true">1</span>
+            <h3>Créez un groupe</h3>
+            <p>Un groupe par usage&nbsp;: Jeux, Travail, Création. Donnez-lui un nom, Tiroir compose son icône.</p>
+          </li>
+          <li>
+            <span class="step-n" aria-hidden="true">2</span>
+            <h3>Ajoutez vos applications</h3>
+            <p>Programmes, jeux Steam, sites web, dossiers ou applis du menu Démarrer. Glissez-les dans la fenêtre.</p>
+          </li>
+          <li>
+            <span class="step-n" aria-hidden="true">3</span>
+            <h3>Épinglez-le</h3>
+            <p>Tiroir prépare le raccourci, vous le posez sur la barre des tâches. Windows le traite comme n'importe quelle icône.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="fonctions" aria-labelledby="fonctions-titre">
+      <div class="wrap">
+        <p class="tag">Fonctions</p>
+        <h2 class="h2" id="fonctions-titre">Pensé pour ceux qui lancent beaucoup de choses.</h2>
+
+        <article class="feature">
+          <div class="feature-text">
+            <h3 class="h3">Une fenêtre pour tout régler</h3>
+            <p>Vos groupes à gauche, leurs applications au centre, l'aperçu de la popup à droite. Chaque modification s'enregistre seule.</p>
+            <ul class="ticks">
+              <li>Nom affiché, arguments et dossier de travail par application</li>
+              <li>Lancement en administrateur quand il le faut</li>
+              <li>Icône du groupe composée, ou une image à vous</li>
+              <li>Thème clair ou sombre, comme Windows</li>
+            </ul>
+          </div>
+          <div class="shot">
+            <img src="img/gestion.webp" width="2560" height="1600" loading="lazy" alt="Fenêtre de gestion de Tiroir : liste des groupes, applications du groupe Travail, aperçu et réglages d'apparence" />
+          </div>
+        </article>
+
+        <article class="feature feature-flip">
+          <div class="feature-text">
+            <h3 class="h3">La popup s'ouvre là où vous cliquez</h3>
+            <p>En grille ou en liste, titre en haut, en bas ou masqué, classée à votre façon ou par usage. Mica sous Windows 11, acrylique sous Windows 10.</p>
+            <ul class="ticks">
+              <li>Clic droit sur l'icône épinglée&nbsp;: « Tout lancer »</li>
+              <li>Un groupe peut en contenir un autre</li>
+              <li>Sites web et dossiers à côté des programmes</li>
+            </ul>
+          </div>
+          <div class="shot shot-popup">
+            <img src="img/popup.webp" width="744" height="464" loading="lazy" alt="Popup du groupe Travail : six applications en grille" />
+          </div>
+        </article>
+
+        <article class="feature">
+          <div class="feature-text">
+            <h3 class="h3">Un guide au premier lancement</h3>
+            <p>Huit étapes, chaque zone de la fenêtre éclairée à son tour : créer un groupe, le nommer, ajouter des applications, l'épingler. Vous pouvez le relancer depuis les Réglages.</p>
+          </div>
+          <div class="shot">
+            <img src="img/guide.webp" width="2560" height="1600" loading="lazy" alt="Guide pas à pas de Tiroir : la carte Applications est mise en lumière, avec une bulle d'explication" />
+          </div>
+        </article>
+
+        <div class="tiles">
+          <article class="tile">
+            <h3 class="h3">Au clavier</h3>
+            <p>Un raccourci global par groupe ouvre sa popup de n'importe où. Dedans, tout se fait sans la souris.</p>
+            <dl class="keys">
+              <div><dt><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>1</kbd></dt><dd>ouvre le groupe</dd></div>
+              <div><dt><kbd>1</kbd>…<kbd>9</kbd></dt><dd>lance la n-ième appli</dd></div>
+              <div><dt><kbd>Ctrl</kbd><kbd>Entrée</kbd></dt><dd>lance tout</dd></div>
+              <div><dt><kbd>a</kbd><kbd>b</kbd><kbd>c</kbd></dt><dd>filtre la liste</dd></div>
+            </dl>
+          </article>
+
+          <article class="tile">
+            <h3 class="h3">Mode session</h3>
+            <p>« Tout lancer » ouvre les applications du groupe, puis range leurs fenêtres côte à côte ou en grille sur l'écran où se trouve la souris.</p>
+            <div class="screen" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+          </article>
+
+          <article class="tile">
+            <h3 class="h3">Vous venez d'ailleurs&nbsp;?</h3>
+            <p>Vos groupes Taskbar Groups ou AppGroup se récupèrent depuis les Réglages&nbsp;: un dossier ou un fichier, et c'est fait.</p>
+            <p class="files" aria-label="Fichiers acceptés"><code>config\</code> <code>ObjectData.xml</code> <code>appgroups.json</code> <code>.agz</code></p>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="questions" aria-labelledby="questions-titre">
+      <div class="wrap wrap-narrow">
+        <p class="tag">Questions</p>
+        <h2 class="h2" id="questions-titre">Avant d'installer.</h2>
+        <div class="drawers">
+          <details class="drawer">
+            <summary>Windows affiche « Windows a protégé votre ordinateur ».</summary>
+            <div class="drawer-body">
+              <p>C'est SmartScreen&nbsp;: Tiroir n'est pas encore signé par un certificat de signature de code, un achat annuel. Cliquez sur « Informations complémentaires », puis « Exécuter quand même ». Le code est public et chaque version est compilée par GitHub, à partir de ce code.</p>
+            </div>
+          </details>
+          <details class="drawer">
+            <summary>Tiroir modifie-t-il ma barre des tâches&nbsp;?</summary>
+            <div class="drawer-body">
+              <p>Non. Il crée un raccourci par groupe, que vous épinglez vous-même. Windows le gère comme n'importe quelle autre icône, et le retirer suffit à revenir en arrière.</p>
+            </div>
+          </details>
+          <details class="drawer">
+            <summary>C'est vraiment gratuit&nbsp;?</summary>
+            <div class="drawer-body">
+              <p>Oui, sans publicité ni compte. Le code est publié sous licence MIT&nbsp;: vous pouvez le lire, le modifier et le redistribuer.</p>
+            </div>
+          </details>
+          <details class="drawer">
+            <summary>Installateur ou version portable&nbsp;?</summary>
+            <div class="drawer-body">
+              <p>L'installateur reçoit les mises à jour tout seul. La version portable tient en un fichier et ne s'installe pas&nbsp;; elle vous envoie vers la page de téléchargement quand une version sort.</p>
+              <p><a href="https://github.com/YTWayZix/logiciel-taskbar/releases/latest/download/Tiroir-portable.exe">Télécharger la version portable</a></p>
+            </div>
+          </details>
+          <details class="drawer">
+            <summary>Où sont mes données&nbsp;?</summary>
+            <div class="drawer-body">
+              <p>Sur votre PC, dans <code>%LOCALAPPDATA%\pro.centercloud.tiroir\</code>. Tiroir n'envoie rien. Il demande seulement à GitHub si une nouvelle version existe, et vous pouvez couper cette vérification dans les Réglages.</p>
+            </div>
+          </details>
+          <details class="drawer">
+            <summary>Comment le désinstaller&nbsp;?</summary>
+            <div class="drawer-body">
+              <p>Paramètres Windows, Applications, Tiroir. Retirez aussi les groupes épinglés de la barre des tâches.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="wrap final-inner">
+        <h2 class="display display-small">Faites de la place.</h2>
+        <div>
+          <a class="btn btn-light" data-download href="https://github.com/YTWayZix/logiciel-taskbar/releases/latest">Télécharger Tiroir</a>
+          <p class="meta meta-light"><span data-version>Dernière version</span> · gratuit · open source</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>Tiroir est un logiciel <strong>CenterCloud</strong>, publié sous licence MIT.</p>
+      <nav aria-label="Liens">
+        <a href="https://github.com/YTWayZix/logiciel-taskbar">Code source</a>
+        <a href="https://github.com/YTWayZix/logiciel-taskbar/blob/main/CHANGELOG.md">Nouveautés</a>
+        <a href="https://github.com/YTWayZix/logiciel-taskbar/issues/new/choose">Signaler un problème</a>
+        <a href="mentions-legales.html">Mentions légales</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="main.js" defer></script>
+</body>
+</html>

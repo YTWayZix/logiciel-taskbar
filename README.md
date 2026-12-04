@@ -13,6 +13,7 @@
 [![Licence MIT](https://img.shields.io/github/license/YTWayZix/logiciel-taskbar?label=licence)](LICENSE)
 
 [**Télécharger**](https://github.com/YTWayZix/logiciel-taskbar/releases/latest) ·
+[Site](https://ytwayzix.github.io/logiciel-taskbar/) ·
 [Fonctionnalités](#fonctionnalités) ·
 [Installer](#installer) ·
 [Questions](#questions-fréquentes) ·
@@ -155,6 +156,10 @@ La CI GitHub (`windows-latest`) joue les tests Windows réels puis produit l'ins
 
 Architecture et décisions : [`docs/specs/2026-12-03-tiroir-design.md`](docs/specs/2026-12-03-tiroir-design.md).
 Contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+Le site vitrine vit dans `site/` (HTML, CSS et JS sans outil de construction) et se publie
+sur GitHub Pages à chaque push qui le modifie. Pour le voir en local :
+`python -m http.server --directory site`.
 
 ### Publier une mise à jour
 1. `npm run set-version -- 0.7.0` (met la version à jour partout), commit, push sur `main` ;
